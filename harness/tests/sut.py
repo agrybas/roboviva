@@ -258,10 +258,13 @@ class Sut:
     # -- views.py (whole-app scenarios) -----------------------------------
     def http(self, steps: list, script: list | None = None,
              pdf_fails: bool = False, no_cache_dir: bool = False,
-             real_pdf: bool = False) -> dict:
-        return self._b.call("http", steps=steps, script=script or [],
-                            pdf_fails=pdf_fails, no_cache_dir=no_cache_dir,
-                            real_pdf=real_pdf)
+             real_pdf: bool = False, start_time: float | None = None) -> dict:
+        args = {"steps": steps, "script": script or [],
+                "pdf_fails": pdf_fails, "no_cache_dir": no_cache_dir,
+                "real_pdf": real_pdf}
+        if start_time is not None:   # else the bridge's frozen default applies
+            args["start_time"] = start_time
+        return self._b.call("http", **args)
 
     # -- CLI scripts ------------------------------------------------------
     def cli(self, script_name: str, argv: list,

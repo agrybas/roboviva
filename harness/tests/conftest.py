@@ -9,6 +9,7 @@ harness/oracle/generate.py. They never recompute an expected value in Python --
 if a golden is missing the test fails rather than inventing one, because a
 harness that can silently manufacture its own expectations proves nothing.
 """
+import copy
 import json
 import os
 
@@ -50,6 +51,114 @@ def sut(request):
     s = Sut(backend)
     yield s
     s.close()
+
+
+def _fetch_json(sut, c):
+    return sut.fetch_json(c["route_id"], c.get("etag"), c["script"],
+                          c.get("api_key", "__unset__"))
+
+
+def _http(sut, c):
+    return sut.http(c["steps"], c["script"],
+                    pdf_fails=c.get("pdf_fails", False),
+                    no_cache_dir=c.get("no_cache_dir", False),
+                    real_pdf=c.get("real_pdf", False),
+                    start_time=c.get("start_time"))
+
+
+def _approval(sut, c):
+    """recorded payload -> Route -> .tex -> PDF summary, as generate_approval."""
+    fetched = _fetch_json(sut, c)
+    if not fetched["ok"]:
+        raise AssertionError("fetch failed: %s" % fetched.get("error"))
+    route = fetched["route"]
+    tex = sut.make_latex(route)
+    return {"route": route, "tex": tex, "pdf": sut.render_pdf(tex)}
+
+
+# Keyed by the GOLDEN file a named test used to read. Each entry says which
+# corpus file holds the inputs and how to run one case through the SUT, so
+# run(sut)(golden_rel, name) yields the outcome the golden recorded for that
+# case -- but produced by the implementation under test. Mirrors
+# oracle/generate.py; keep the two in step.
+RUNNERS = {
+    "http/endpoints.json": ("http/endpoints.json", _http),
+    "cli/scripts.json": ("cli/scripts.json",
+                         lambda s, c: s.cli(c["script_name"], c["argv"],
+                                            c["script"])),
+    "rwgps/fetch_json.json": ("rwgps/fetch_json.json", _fetch_json),
+    "rwgps/parse_json.json": ("rwgps/parse_json.json", _fetch_json),
+    "rwgps/fetch_csv.json": ("rwgps/fetch_csv.json",
+                             lambda s, c: s.fetch_csv(c["route_id"],
+                                                      c.get("etag"),
+                                                      c["script"])),
+    "model/adjust_start_end.json": ("model/adjust_start_end.json",
+                                    lambda s, c: s.adjust_start_and_end(
+                                        c["route"])),
+    "latex/entry_rows.json": ("latex/entry_rows.json",
+                              lambda s, c: s.entry_to_latex_row(c["entry"])),
+    "latex/documents.json": ("latex/documents.json",
+                             lambda s, c: s.make_latex(c["route"])),
+    "pdf/documents.json": ("latex/documents.json",
+                           lambda s, c: s.render_pdf(s.make_latex(c["route"]))),
+    "approval/index.json": ("rwgps/approval.json", _approval),
+}
+
+
+def corpus_names(golden_rel):
+    """Names of every case behind a RUNNERS key, in corpus order."""
+    return [c["name"] for c in load_corpus(RUNNERS[golden_rel][0])]
+
+
+@pytest.fixture(scope="session")
+def run(sut):
+    """Run one corpus case through the SUT and return its outcome.
+
+        run("http/endpoints.json", "cache_empty")
+          -> {"ok": True, "result": ...}  or  {"ok": False, "error": {type, message}}
+
+    The same shape as a golden record, so a named test asserts on what the
+    implementation actually did rather than on the committed file. Every
+    operation is deterministic (frozen clock, scripted network), so outcomes
+    are memoized for the session; callers get a deep copy.
+
+    NotImplementedError is never recorded as an outcome. It propagates, so an
+    unimplemented operation fails the test rather than satisfying one that
+    expects an error.
+    """
+    cache = {}
+    cases = {}
+
+    def _run(golden_rel, name):
+        key = (golden_rel, name)
+        if key not in cache:
+            corpus_rel, call = RUNNERS[golden_rel]
+            if corpus_rel not in cases:
+                cases[corpus_rel] = {c["name"]: c
+                                     for c in load_corpus(corpus_rel)}
+            if name not in cases[corpus_rel]:
+                raise AssertionError("no corpus case %r in %s"
+                                     % (name, corpus_rel))
+            try:
+                cache[key] = {"ok": True,
+                              "result": call(sut, cases[corpus_rel][name])}
+            except NotImplementedError:
+                raise
+            except Exception as exc:
+                cache[key] = {"ok": False, "error": {
+                    "type": getattr(exc, "type_name", type(exc).__name__),
+                    "message": getattr(exc, "message", str(exc))}}
+        return copy.deepcopy(cache[key])
+
+    return _run
+
+
+def run_ok(run, golden_rel, name):
+    """run() a case that must succeed, and return its result."""
+    outcome = run(golden_rel, name)
+    assert outcome["ok"], "%s %s failed: %s" % (golden_rel, name,
+                                                outcome.get("error"))
+    return outcome["result"]
 
 
 def load_corpus(relpath):

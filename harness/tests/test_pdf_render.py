@@ -11,17 +11,15 @@ extractor can never be the source of a difference.
 """
 import pytest
 
-from conftest import assert_matches, load_corpus, load_golden
+from conftest import load_corpus, load_golden, run_ok
 
 
 def _by_name():
     return {g["name"]: g for g in load_golden("pdf/documents.json")}
 
 
-def _pdf(name):
-    g = _by_name()[name]
-    assert g["ok"], "render stage failed: %s" % g.get("error")
-    return g["result"]
+def _pdf(run, name):
+    return run_ok(run, "pdf/documents.json", name)
 
 
 def _cases():
@@ -38,43 +36,49 @@ def test_pdf_summary_matches_golden(sut, case, expected):
     """Render each document and compare the structural summary."""
     if not expected["ok"]:
         # The document failed before pdflatex was reached (e.g. a string id).
-        with pytest.raises(Exception):
+        # Assert the error TYPE: a bare pytest.raises(Exception) would also be
+        # satisfied by NotImplementedError from an unwritten rewrite.
+        with pytest.raises(Exception) as ei:
             sut.render_pdf(sut.make_latex(case["route"]))
+        got = getattr(ei.value, "type_name", type(ei.value).__name__)
+        assert got == expected["error"]["type"], (
+            "case %s (%s): expected %s, got %s"
+            % (case["name"], case["why"], expected["error"]["type"], got))
         return
     latex_src = sut.make_latex(case["route"])
     assert sut.render_pdf(latex_src) == expected["result"], (
         "PDF summary differs for %r\n  why: %s" % (case["name"], case["why"]))
 
 
-def test_pages_are_us_letter():
+def test_pages_are_us_letter(run):
     """612x792pt from \\geometry{letterpaper} (latex.py:170).
 
     A cue sheet is printed and folded into a handlebar bag, so paper size is a
     real product decision rather than an incidental default.
     """
-    page = _pdf("minimal")["pages"][0]
+    page = _pdf(run, "minimal")["pages"][0]
     assert (page["width_pt"], page["height_pt"]) == (612, 792)
 
 
-def test_long_route_paginates():
+def test_long_route_paginates(run):
     """120 cues spill onto a second page via supertabular.
 
     supertabular is what makes this work without manual page breaks, and it is
     also why \\pageref{LastPage} needs two pdflatex passes to settle.
     """
-    assert _pdf("multipage")["page_count"] == 2
+    assert _pdf(run, "multipage")["page_count"] == 2
 
 
-def test_rendered_text_contains_the_cue_data():
+def test_rendered_text_contains_the_cue_data(run):
     """The text layer carries the actual cue content, not just chrome."""
-    text = _pdf("named_route")["pages"][0]["text"]
+    text = _pdf(run, "named_route")["pages"][0]["text"]
     assert "Test Route" in text
     assert "Foo St." in text
     for column in ("Go", "At", "On", "For"):
         assert column in text
 
 
-def test_caret_in_a_description_produces_no_pdf_at_all():
+def test_caret_in_a_description_produces_no_pdf_at_all(run):
     """BUG: one unescaped '^' anywhere destroys the whole cue sheet.
 
     _escape (latex.py:48-63) handles # & $ _ | < > % { } and U+200B but not
@@ -86,19 +90,19 @@ def test_caret_in_a_description_produces_no_pdf_at_all():
     indication of which cue caused it. See test_approval_routes.py for a real
     public route this actually breaks.
     """
-    result = _pdf("caret_in_description")
+    result = _pdf(run, "caret_in_description")
     assert result["rendered"] is False
     assert any("Missing $ inserted" in line
                for line in result["error_excerpt"]), result["error_excerpt"]
 
 
-def test_tilde_renders_but_is_silently_wrong():
+def test_tilde_renders_but_is_silently_wrong(run):
     """'~' is also unescaped, but it is valid LaTeX -- a non-breaking space.
 
     So it degrades quietly instead of failing loudly: the character the rider
     typed simply is not in the output.
     """
-    result = _pdf("tilde_in_description")
+    result = _pdf(run, "tilde_in_description")
     assert result["rendered"] is True
     assert "~" not in result["pages"][0]["text"], (
         "the tilde is consumed as a non-breaking space, not printed")
@@ -108,7 +112,7 @@ def test_tilde_renders_but_is_silently_wrong():
     ("unicode_greek_name", "Φ"),
     ("unicode_cjk", "タ"),
 ])
-def test_non_latin_text_cannot_be_rendered(name, char):
+def test_non_latin_text_cannot_be_rendered(run, name, char):
     """Greek and CJK are fatal: inputenc has no mapping for them.
 
     pdflatex with the fourier/helvet 8-bit font stack simply has no glyph, and
@@ -121,33 +125,33 @@ def test_non_latin_text_cannot_be_rendered(name, char):
     the python3 branch uses) would fix it for free, which makes it a good
     argument for the rewrite rather than something to preserve.
     """
-    result = _pdf(name)
+    result = _pdf(run, name)
     assert result["rendered"] is False
     assert any("inputenc" in line and char in line
                for line in result["error_excerpt"]), result["error_excerpt"]
 
 
-def test_accented_latin_does_render():
+def test_accented_latin_does_render(run):
     """Latin-1 accents are fine -- the limit is the 8-bit encoding, not accents."""
-    result = _pdf("unicode_latin")
+    result = _pdf(run, "unicode_latin")
     assert result["rendered"] is True
     assert "glise" in result["pages"][0]["text"], (
         "expected 'Rue de l'Église' to survive into the text layer")
 
 
-def test_all_instruction_glyphs_render():
+def test_all_instruction_glyphs_render(run):
     """Every Instruction value produces output, including the symbol ones.
 
     Covers \\Mountain (ifsym), \\danger (fourier) and \\Plus (bbding), which
     are the reason the image needs texlive-fonts-extra at all.
     """
-    result = _pdf("all_instruction_glyphs")
+    result = _pdf(run, "all_instruction_glyphs")
     assert result["rendered"] is True
     assert result["page_count"] == 1
 
 
-def test_empty_route_still_produces_a_pdf():
+def test_empty_route_still_produces_a_pdf(run):
     """A cue sheet with no cues is a valid, if useless, one-page document."""
-    result = _pdf("empty_route")
+    result = _pdf(run, "empty_route")
     assert result["rendered"] is True
     assert result["page_count"] == 1
