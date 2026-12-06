@@ -23,7 +23,7 @@ target="$CACHE/$DEB"
 attempt=0
 while true; do
   if [[ -f "$target" ]]; then
-    have=$(stat -c%s "$target")
+    have=$(wc -c < "$target" | tr -d " ")
     if [[ "$have" -eq "$EXPECTED_BYTES" ]]; then
       echo "$DEB complete ($have bytes)"
       break

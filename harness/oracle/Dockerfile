@@ -18,6 +18,18 @@ ENV DEBIAN_FRONTEND=noninteractive \
     SOURCE_DATE_EPOCH=0 \
     FORCE_SOURCE_DATE=1
 
+# Bullseye is end-of-life: deb.debian.org still lists its indexes but 404s on
+# the security pool, so installs fail. archive.debian.org serves the full
+# release. Its Release files carry a Valid-Until that has passed, hence
+# Check-Valid-Until=false.
+RUN printf '%s\n' \
+      'deb http://archive.debian.org/debian bullseye main' \
+      'deb http://archive.debian.org/debian bullseye-updates main' \
+      'deb http://archive.debian.org/debian-security bullseye-security main' \
+      > /etc/apt/sources.list \
+    && rm -f /etc/apt/sources.list.d/* \
+    && echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
+
 # python2 runs the legacy code; python3 exists ONLY so PDF summaries are
 # extracted with the same pypdf the py3 test suite uses, which keeps text
 # extraction from skewing the comparison.
