@@ -257,9 +257,9 @@ purpose: cue sheets write "A > B" for "A leads to B".
 
 The injection boundary. Escaping first means user text cannot introduce LaTeX;
 formatting second means the emphasis markup is trusted output. Preserve the
-order.
+order — in the rewrite it guards ReportLab Paragraph markup the same way.
 
-`test_user_text_cannot_inject_latex`
+`test_user_text_cannot_inject_markup`
 
 ### `sys.setdefaultencoding("utf8")` affects escaping — *deliberate*
 

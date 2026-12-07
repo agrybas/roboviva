@@ -1,0 +1,159 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>Mini Brevet-Φθινοπωρινός Χολωμόντας (65.8 mi / 6877 ft)</i>
+header.right       size 10  <i>Route #56811933</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  1.0
+
+row 2  background #CCCCCC
+  go   <b>R</b>
+  at   1.0
+  on   Στρίψτε δεξιά
+  for  1.3
+
+row 3  background (none)
+  go   <b>L</b>
+  at   2.3
+  on   Στρίψτε αριστερά
+  for  2.1
+
+row 4  background (none)
+  go   <b>L</b>
+  at   4.4
+  on   Στροφή αριστερά στη(ν) Επαρ.Οδ. Αρναίας-Παλαιοκάστρου
+  for  5.6
+
+row 5  background (none)
+  go   <b>L</b>
+  at   10.0
+  on   Στρίψτε αριστερά για να παραμείνετε στην Επαρ.Οδ. Αρναίας-Παλαιοκάστρου
+  for  11.1
+
+row 6  background (none)
+  go   <b>L</b>
+  at   21.1
+  on   Ανοιχτή στροφή αριστερά προς Ε.Ο. Θεσσαλονίκης Ιερισσού
+  for  0.1
+
+row 7  background (none)
+  go   <b>S</b>
+  at   21.2
+  on   Μπείτε στην Ε.Ο. Θεσσαλονίκης Ιερισσού
+  for  0.2
+
+row 8  background (none)
+  go   <b>S</b>
+  at   21.4
+  on   Συνεχίστε προς Αριστοτέλους
+  for  1.2
+
+row 9  background (none)
+  go   <b>S</b>
+  at   22.6
+  on   Συνεχίστε προς Ε.Ο. Θεσσαλονίκης Ιερισσού
+  for  5.1
+
+row 10  background (none)
+  go   <b>L</b>
+  at   27.7
+  on   Στροφή αριστερά στη(ν) Επαρ.Οδ. Βαρβάρας-Μαραθούσας/\u{200B}Επαρ.Οδ. Νεοχωριού-Νέα Μαδύτου
+  for  2.5
+
+row 11  background (none)
+  go   <b>L</b>
+  at   30.3
+  on   Στρίψτε αριστερά για να παραμείνετε στην Επαρ.Οδ. Βαρβάρας-Μαραθούσας/\u{200B}Επαρ.Οδ. Νεοχωριού-Νέα Μαδύτου
+  for  3.5
+
+row 12  background (none)
+  go   <b>L</b>
+  at   33.8
+  on   Στροφή αριστερά στη(ν) Επαρ.Οδ. Νεοχωριού-Νέα Μαδύτου
+  for  9.4
+
+row 13  background (none)
+  go   <b>L</b>
+  at   43.2
+  on   Στρίψτε αριστερά προς Ελ. Βενιζέλου
+  for  0.0
+
+row 14  background #CCCCCC
+  go   <b>QR</b>
+  at   43.2
+  on   Ανοιχτή στροφή δεξιά προς Ελ. Βενιζέλου
+  for  0.2
+
+row 15  background #CCCCCC
+  go   <b>R</b>
+  at   43.4
+  on   Στον κυκλικό κόμβο, πάρτε την 1η έξοδο προς Βασ. Κωνσταντίνου
+  for  0.5
+
+row 16  background (none)
+  go   <b>S</b>
+  at   43.9
+  on   Συνεχίστε προς Επαρ.Οδ. Νεοχωριού-Νέα Μαδύτου
+  for  0.3
+
+row 17  background (none)
+  go   <b>L</b>
+  at   44.1
+  on   Στροφή αριστερά στη(ν) ΕΟ Θεσσαλονίκης Καβάλας/\u{200B}ΕΟ2
+  for  4.3
+
+row 18  background (none)
+  go   <b>L</b>
+  at   48.5
+  on   Στροφή αριστερά στη(ν) Επαρ.Οδ. Απολλωνίας-Καλαμωτού/\u{200B}Επαρ.Οδ. Αρναίας-Απολλωνίας (σήματα για HALKIDIKI PORTO CARRAS)
+  for  3.0
+
+row 19  background #CCCCCC
+  go   <b>R</b>
+  at   51.4
+  on   Ανοιχτή στροφή δεξιά προς Επαρ.Οδ. Απολλωνίας-Καλαμωτού/\u{200B}Επαρ.Οδ. Βαρβάρας-Μαραθούσας
+  for  3.3
+
+row 20  background #CCCCCC
+  go   <b>R</b>
+  at   54.8
+  on   Στρίψτε δεξιά για να παραμείνετε στη(ν) Επαρ.Οδ. Απολλωνίας-Καλαμωτού/\u{200B}Επαρ.Οδ. Βαρβάρας-Μαραθούσας
+  for  0.2
+
+row 21  background (none)
+  go   <b>L</b>
+  at   55.0
+  on   Στροφή αριστερά στη(ν) Επαρ.Οδ. Αγίου Προδρόμου-Στανού/\u{200B}Επαρ.Οδ. Βαρβάρας-Μαραθούσας
+  for  3.6
+
+row 22  background #CCCCCC
+  go   <b>R</b>
+  at   58.6
+  on   Στροφή δεξιά στη(ν) Ε.Ο. Θεσσαλονίκης Ιερισσού (σήματα για Θεσσαλονίκη)
+  for  7.1
+
+row 23  background #CCCCCC
+  go
+  at   65.8
+  on   End of route
+  for

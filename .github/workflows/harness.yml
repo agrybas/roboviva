@@ -38,7 +38,7 @@ jobs:
         # golden without anything noticing.
         run: |
           python3 harness/corpus/build_corpus.py
-          python3 harness/corpus/build_latex_corpus.py
+          python3 harness/corpus/build_markup_corpus.py
           python3 harness/corpus/build_http_corpus.py
           python3 harness/corpus/build_rwgps_corpus.py
           git diff --exit-code harness/corpus/
@@ -48,22 +48,25 @@ jobs:
           python3 - <<'PY'
           import json, os, sys
           pairs = [
-              ("strings/escape.json",) * 2,
-              ("strings/format.json",) * 2,
               ("strings/clean_description.json",) * 2,
               ("strings/parse_custom_instruction.json",) * 2,
               ("strings/instruction_str_to_cue.json",) * 2,
               ("strings/color_from_instruction.json",) * 2,
-              ("strings/instruction_to_latex.json",) * 2,
-              ("strings/entry_color.json",) * 2,
+              ("markup/escape.json",) * 2,
+              ("markup/emphasis.json",) * 2,
+              ("markup/instruction.json",) * 2,
+              ("markup/row_background.json",) * 2,
+              ("markup/rows.json",) * 2,
+              ("markup/documents.json",) * 2,
+              ("markup/documents.json", "pdf/documents.json"),
+              ("rwgps/approval.json",) * 2,
+              ("rwgps/approval.json", "approval/index.json"),
               ("model/entry_repr.json",) * 2,
               ("model/route_repr.json",) * 2,
               ("model/adjust_start_end.json",) * 2,
               ("rwgps/fetch_json.json",) * 2,
               ("rwgps/parse_json.json",) * 2,
               ("rwgps/fetch_csv.json",) * 2,
-              ("latex/entry_rows.json",) * 2,
-              ("latex/documents.json",) * 2,
               ("http/endpoints.json",) * 2,
               ("cli/scripts.json",) * 2,
           ]
@@ -82,6 +85,14 @@ jobs:
               sys.exit(1)
           print("every corpus case has a golden and a rationale")
           PY
+
+      - name: LaTeX -> markup translator self-tests
+        # Every rendering golden passes through tests/tex2markup.py, so its
+        # behaviour is pinned on its own. Needs no container.
+        run: |
+          python3 -m venv harness/.venv
+          harness/.venv/bin/pip install -r harness/requirements-dev.txt
+          cd harness && .venv/bin/python -m pytest selftest
 
   parity-against-legacy:
     name: pytest --sut=legacy

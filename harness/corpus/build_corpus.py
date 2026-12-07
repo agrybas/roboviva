@@ -26,7 +26,8 @@ def case(name, why, **payload):
 
 
 # ---------------------------------------------------------------------------
-# latex._escape  (latex.py:48-63)
+# User text -> Paragraph markup: escaping.
+# Legacy: latex._escape (latex.py:48-63), translated by tests/tex2markup.py.
 # ---------------------------------------------------------------------------
 ESCAPE = [
     case("empty", "Degenerate input.", text=""),
@@ -40,29 +41,34 @@ ESCAPE = [
          text="\\testcommand"),
     case("backslash_double", "Two backslashes: the [^\\\\] class means the "
          "first rule does not pair them.", text="\\\\"),
-    case("underscore", "-> \\textunderscore with a trailing space.", text="_"),
-    case("dollar", "-> \\$", text="$"),
-    case("hash", "-> \\#", text="#"),
-    case("ampersand", "-> \\& ; would otherwise be a tabular column break.",
-         text="&"),
-    case("pipe", "-> $|$ (math mode, not an escape).", text="|"),
-    case("less_than", "-> $<$", text="<"),
-    case("greater_than", "-> $\\Rightarrow$ -- an ARROW, not a literal '>'. "
+    case("underscore", "No markup meaning: a plain '_' (legacy escaped it as "
+         "\\textunderscore).", text="_"),
+    case("dollar", "No markup meaning: reaches the page unchanged.", text="$"),
+    case("hash", "No markup meaning: reaches the page unchanged.", text="#"),
+    case("ampersand", "-> &amp; -- the character Paragraph markup must escape "
+         "(in legacy LaTeX it would also end the table cell).", text="&"),
+    case("pipe", "No markup meaning (legacy drew it in math mode).", text="|"),
+    case("less_than", "-> &lt; -- would otherwise open a markup tag.",
+         text="<"),
+    case("greater_than", "-> '\u21d2' -- an ARROW, not a literal '>'. "
          "Asymmetric with '<' and almost certainly deliberate: cue sheets "
          "write 'A > B' to mean 'A leads to B'.", text=">"),
-    case("percent", "-> \\% ; would otherwise comment out the rest of the row.",
-         text="%"),
-    case("brace_open", "-> \\{", text="{"),
-    case("brace_close", "-> \\}", text="}"),
-    case("zwsp", "U+200B -> \\hspace{0pt}. This rule runs LAST, so the braces "
-         "it introduces are not themselves escaped. Commit 2278d0d.",
-         text="a" + ZWSP + "b"),
+    case("percent", "No markup meaning (in legacy LaTeX it would comment out "
+         "the rest of the row).", text="%"),
+    case("brace_open", "No markup meaning: reaches the page unchanged.",
+         text="{"),
+    case("brace_close", "No markup meaning: reaches the page unchanged.",
+         text="}"),
+    case("zwsp", "U+200B survives as a zero-width space (legacy: "
+         "\\hspace{0pt}, a rule that runs LAST so its own braces are not "
+         "escaped). Commit 2278d0d.", text="a" + ZWSP + "b"),
 
     # Characters that are NOT escaped -- pinning the absence of a rule.
-    case("tilde_not_escaped", "'~' is a LaTeX non-breaking space and is NOT "
-         "escaped. Latent rendering bug, frozen as-is.", text="~"),
-    case("caret_not_escaped", "'^' is superscript in math mode and is NOT "
-         "escaped.", text="^"),
+    case("tilde_not_escaped", "'~' is literal text. Legacy never escaped it, "
+         "so pdflatex drew a non-breaking space instead -- a PDF-tier "
+         "divergence, not a cue-sheet one.", text="~"),
+    case("caret_not_escaped", "'^' is literal text. Legacy never escaped it, "
+         "and pdflatex aborts the whole render on it (PDF tier).", text="^"),
     case("brackets_not_escaped", "'[' and ']' are NOT escaped.", text="[x]"),
     case("quote_not_escaped", "'\"' is NOT escaped.", text='say "hi"'),
     case("backtick_not_escaped", "'`' is NOT escaped.", text="`"),
@@ -80,7 +86,9 @@ ESCAPE = [
 ]
 
 # ---------------------------------------------------------------------------
-# latex._format  (latex.py:65-90)
+# User text -> Paragraph markup: **strong** -> <b>, *emphasis* -> <i>.
+# Legacy: latex._format (latex.py:65-90), which runs AFTER _escape; the
+# contract takes raw user text and covers the composition.
 # The 25 pairs below are the table at latex_tests.py:191-218, which I verified
 # still matches the current implementation. They are the single best
 # ready-made behavioral spec in the repo.
@@ -114,8 +122,14 @@ _FORMAT_FROM_LEGACY_TESTS = [
     ("mismatches5", "***foo *bar*"),
 ]
 
+_STAR_WITH_ESCAPE_WHY = (
+    "From latex_tests.py:191-218, where '\\*' was an escaped star INSIDE "
+    "_format. As raw user text the backslash is escaped first, so it is NOT "
+    "an escape: pins what a rider typing a markdown-style '\\*' gets.")
+
 FORMAT = [
     case("legacy_" + n,
+         _STAR_WITH_ESCAPE_WHY if n == "star_with_escape" else
          "From the table at latex_tests.py:191-218 -- the repo's own spec for "
          "the emphasis parser.", text=t)
     for n, t in _FORMAT_FROM_LEGACY_TESTS
@@ -129,15 +143,17 @@ FORMAT = [
          "step-0 rule at latex.py:70.", text="a * b"),
     case("doublestar_space_only", "Whitespace-delimited '**', latex.py:71.",
          text="a ** b"),
-    case("escaped_underscore", "The final rule un-escapes \\_ as well as \\*.",
-         text=r"foo\_bar"),
-    case("after_escape_backslash", "_format runs AFTER _escape, so it sees "
-         "\\textbackslash already present. Pins that the emphasis regexes do "
-         "not corrupt escape output.", text=r"\textbackslash foo *bar*"),
-    case("after_escape_underscore", "Likewise for \\textunderscore.",
-         text=r"a\textunderscore b **c**"),
-    case("emph_with_escaped_specials", "Emphasis wrapping already-escaped "
-         "text -- the realistic composition.", text=r"**\$5 toll**"),
+    case("escaped_underscore", "'_' is escaped for LaTeX and un-escaped by "
+         "_format's final rule (latex.py:89): it must survive as a plain "
+         "underscore.", text="foo_bar"),
+    case("after_escape_backslash", "A backslash beside emphasis. Legacy "
+         "escapes first (\\textbackslash) and formats second; pins that the "
+         "emphasis rules do not corrupt the escaped text.",
+         text=r"\foo *bar*"),
+    case("after_escape_underscore", "Likewise for an underscore.",
+         text="a_b **c**"),
+    case("emph_with_escaped_specials", "Emphasis wrapping text that needs "
+         "escaping -- the realistic composition.", text="**$5 toll**"),
 ]
 
 # ---------------------------------------------------------------------------
@@ -297,13 +313,14 @@ COLOR_FROM_INSTRUCTION = [
 ]
 
 # ---------------------------------------------------------------------------
-# latex._instructionToLatex  (latex.py:24-46)
+# Instruction -> the Go cell's markup.
+# Legacy: latex._instructionToLatex (latex.py:24-46).
 # ---------------------------------------------------------------------------
 _ALL_INSTRUCTIONS = ["L", "R", "S", "PIT", "!", "X", "CHC", "C1", "C2", "C3",
                      "C4", "C5", "^", "+", ""]
 _ALL_MODIFIERS = ["", "B", "Q"]
 
-INSTRUCTION_TO_LATEX = [
+INSTRUCTION_MARKUP = [
     case("i%s_m%s" % (i or "none", m or "none"),
          "Every Instruction x Modifier combination.",
          instruction=i, modifier=m)
@@ -326,14 +343,16 @@ INSTRUCTION_TO_LATEX = [
 ]
 
 # ---------------------------------------------------------------------------
-# latex._entryColor  (latex.py:92-102)
+# cue.Color -> row background, as a TableStyle hex colour.
+# Legacy: latex._entryColor (latex.py:92-102).
 # ---------------------------------------------------------------------------
-ENTRY_COLOR = [
-    case("none", "Color.NONE -> None (no \\rowcolor emitted).", color="None"),
-    case("gray", "Color.GRAY -> '[gray]{0.8}'. Note latex_tests.py:109 still "
-         "expects 0.7 -- that test is stale (commit 3fef5b0 'Made gray rows "
-         "slightly lighter').", color="Gray"),
-    case("yellow", "Color.YELLOW -> '{yellow}'.", color="Yellow"),
+ROW_BACKGROUND = [
+    case("none", "Color.NONE -> None (no background).", color="None"),
+    case("gray", "Color.GRAY -> '#CCCCCC' (legacy \\rowcolor[gray]{0.8}). "
+         "latex_tests.py:109 still expects 0.7 -- that test is stale (commit "
+         "3fef5b0 'Made gray rows slightly lighter').", color="Gray"),
+    case("yellow", "Color.YELLOW -> '#FFFF00' (legacy \\rowcolor{yellow}).",
+         color="Yellow"),
 ]
 
 # ---------------------------------------------------------------------------
@@ -490,14 +509,14 @@ WRITERS = [
     ("model/entry_repr.json", ENTRY_REPR),
     ("model/route_repr.json", ROUTE_REPR),
     ("model/adjust_start_end.json", ADJUST_START_END),
-    ("strings/escape.json", ESCAPE),
-    ("strings/format.json", FORMAT),
+    ("markup/escape.json", ESCAPE),
+    ("markup/emphasis.json", FORMAT),
     ("strings/clean_description.json", CLEAN_DESCRIPTION),
     ("strings/parse_custom_instruction.json", PARSE_CUSTOM),
     ("strings/instruction_str_to_cue.json", INSTRUCTION_STR),
     ("strings/color_from_instruction.json", COLOR_FROM_INSTRUCTION),
-    ("strings/instruction_to_latex.json", INSTRUCTION_TO_LATEX),
-    ("strings/entry_color.json", ENTRY_COLOR),
+    ("markup/instruction.json", INSTRUCTION_MARKUP),
+    ("markup/row_background.json", ROW_BACKGROUND),
 ]
 
 

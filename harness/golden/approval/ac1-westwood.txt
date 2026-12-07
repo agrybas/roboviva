@@ -1,0 +1,285 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>AC1 Westwood 2026 (42.6 mi / 1829 ft)</i>
+header.right       size 10  <i>Route #54079314</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  0.0
+
+row 2  background #CCCCCC
+  go
+  at   0.0
+  on   Grant's Tomb
+  for  0.0
+
+row 3  background (none)
+  go   <b>S</b>
+  at   0.0
+  on   Riverside Dr
+  for  1.7
+
+row 4  background #CCCCCC
+  go   <b>R</b>
+  at   1.7
+  on   TRO Riverside Dr (155th)
+  for  0.2
+
+row 5  background #CCCCCC
+  go   <b>R</b>
+  at   1.9
+  on   W 158th St
+  for  0.0
+
+row 6  background (none)
+  go   <b>QL</b>
+  at   1.9
+  on   Riverside Dr
+  for  0.3
+
+row 7  background #CCCCCC
+  go   <b>R</b>
+  at   2.2
+  on   W 162nd St
+  for  0.1
+
+row 8  background (none)
+  go   <b>L</b>
+  at   2.3
+  on   Fort Washington Ave
+  for  0.8
+
+row 9  background (none)
+  go   <b>L</b>
+  at   3.2
+  on   W 179th St
+  for  0.1
+
+row 10  background #CCCCCC
+  go   <b>BR</b>
+  at   3.3
+  on   Cabrini Blvd
+  for  0.1
+
+row 11  background (none)
+  go   <b>QL</b>
+  at   3.3
+  on   GWB Northwalk
+  for  1.3
+
+row 12  background #CCCCCC
+  go   <b>R</b>
+  at   4.6
+  on   Hudson Terrace
+  for  1.9
+
+row 13  background (none)
+  go   <b>L</b>
+  at   6.6
+  on   E Palisade Ave
+  for  0.1
+
+row 14  background #CCCCCC
+  go   <b>R</b>
+  at   6.7
+  on   9W N
+  for  11.7
+
+row 15  background (none)
+  go   <b>L</b>
+  at   18.4
+  on   Hickey St
+  for  0.1
+
+row 16  background #CCCCCC
+  go   <b>R</b>
+  at   18.5
+  on   Kings Hwy
+  for  1.5
+
+row 17  background (none)
+  go   <b>L</b>
+  at   20.0
+  on   NY-303 S
+  for  0.0
+
+row 18  background #CCCCCC
+  go   <b>QR</b>
+  at   20.0
+  on   Orangeburg Rd
+  for  0.2
+
+row 19  background (none)
+  go   <b>L</b>
+  at   20.3
+  on   Western Hwy S
+  for  1.7
+
+row 20  background #CCCCCC
+  go   <b>R</b>
+  at   22.0
+  on   Old Tappan Rd
+  for  2.3
+
+row 21  background #CCCCCC
+  go   <b>R</b>
+  at   24.3
+  on   Washington Ave N ⇒ Poplar Rd
+  for  1.4
+
+row 22  background (none)
+  go   <b>L</b>
+  at   25.7
+  on   Rivervale Rd
+  for  1.9
+
+row 23  background #CCCCCC
+  go   <b>R</b>
+  at   27.6
+  on   Westwood Ave ⇒ Harrington Ave
+  for  1.2
+
+row 24  background #CCCCCC
+  go   <b>R</b>
+  at   28.8
+  on   Park Pl
+  for  0.0
+
+row 25  background (none)
+  go   <b>QL</b>
+  at   28.8
+  on   Westwood Ave
+  for  0.2
+
+row 26  background #FFFF00
+  go   <b>PIT</b>
+  at   29.1
+  on   LUNCH -- Goldberg's
+  for  0.1
+
+row 27  background (none)
+  go   <b>QL</b>
+  at   29.1
+  on   Broadway ⇒ Old Hook Rd
+  for  3.0
+
+row 28  background #CCCCCC
+  go   <b>R</b>
+  at   32.1
+  on   Schraalenburgh Rd
+  for  1.2
+
+row 29  background (none)
+  go   <b>L</b>
+  at   33.4
+  on   Hardenburgh Ave
+  for  1.1
+
+row 30  background #CCCCCC
+  go   <b>R</b>
+  at   34.5
+  on   County Rd
+  for  0.2
+
+row 31  background #CCCCCC
+  go   <b>R</b>
+  at   34.8
+  on   Piermont Rd
+  for  1.3
+
+row 32  background (none)
+  go   <b>L</b>
+  at   36.1
+  on   Hudson Ave
+  for  0.5
+
+row 33  background #CCCCCC
+  go   <b>R</b>
+  at   36.6
+  on   Engle St
+  for  1.1
+
+row 34  background (none)
+  go   <b>L</b>
+  at   37.7
+  on   Woodland Park Dr
+  for  0.4
+
+row 35  background #CCCCCC
+  go   <b>R</b>
+  at   38.1
+  on   Leroy St
+  for  0.1
+
+row 36  background (none)
+  go   <b>QL</b>
+  at   38.2
+  on   Churchill Rd [climb]
+  for  0.7
+
+row 37  background #CCCCCC
+  go   <b>R</b>
+  at   38.9
+  on   Woodland St
+  for  0.7
+
+row 38  background (none)
+  go   <b>L</b>
+  at   39.6
+  on   Johnson Ave
+  for  0.2
+
+row 39  background #CCCCCC
+  go   <b>R</b>
+  at   39.8
+  on   Allison Dr
+  for  0.2
+
+row 40  background #CCCCCC
+  go   <b>R</b>
+  at   40.0
+  on   Floyd St
+  for  1.0
+
+row 41  background (none)
+  go   <b>L</b>
+  at   41.0
+  on   E Palisade Ave
+  for  0.2
+
+row 42  background #CCCCCC
+  go   <b>R</b>
+  at   41.2
+  on   Hudson Terrace
+  for  1.4
+
+row 43  background #CCCCCC
+  go   <b>R</b>
+  at   42.6
+  on   Strictly Bikes
+  for  0.0
+
+row 44  background #CCCCCC
+  go
+  at   42.6
+  on   End of route
+  for

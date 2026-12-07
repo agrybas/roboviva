@@ -1,0 +1,753 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>Six Gaps of Greater NY (126.8 mi / 8213 ft)</i>
+header.right       size 10  <i>Route #5424696</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  0.7
+
+row 2  background (none)
+  go   <b>L</b>
+  at   0.7
+  on   Onto bike path @ Bruce Reynolds Blvd / Palisades Interstate Park
+  for  0.4
+
+row 3  background (none)
+  go   <b>L</b>
+  at   1.0
+  on   River Road (STEEP)
+  for  2.4
+
+row 4  background (none)
+  go   <b>BL</b>
+  at   3.4
+  on   TRO River Road
+  for  4.7
+
+row 5  background #CCCCCC
+  go   <b>R</b>
+  at   8.1
+  on   @ Circle, Take 1st Right down to Boat Basin
+  for  0.4
+
+row 6  background (none)
+  go   <b>L</b>
+  at   8.5
+  on   Make a U-turn<br/><i>Gap #1: Alpine</i>
+  for  0.3
+
+row 7  background #CCCCCC
+  go   <b>R</b>
+  at   8.8
+  on   @ Circle, take first right onto River Rd / Alpine Climb
+  for  0.9
+
+row 8  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   9.8
+  on   Top of Alpine (Regroup at PD station)
+  for  0.7
+
+row 9  background #FFFF00
+  go   <b>PIT</b>
+  at   10.5
+  on   Water / Restrooms at Alpine PD
+  for  0.1
+
+row 10  background (none)
+  go   <b>BL</b>
+  at   10.5
+  on   Alpine Approach Rd
+  for  0.2
+
+row 11  background #CCCCCC
+  go   <b>R</b>
+  at   10.7
+  on   Route 9W
+  for  6.1
+
+row 12  background (none)
+  go   <b>L</b>
+  at   16.9
+  on   Highland Ave (TRAFFIC)
+  for  0.1
+
+row 13  background #CCCCCC
+  go   <b>BR</b>
+  at   17.0
+  on   TRO Highland Ave
+  for  0.2
+
+row 14  background (none)
+  go   <b>L</b>
+  at   17.2
+  on   Piermont Ave
+  for  0.0
+
+row 15  background (none)
+  go   <b>S</b>
+  at   17.3
+  on   Orangeburg Rd
+  for  0.2
+
+row 16  background #CCCCCC
+  go   <b>R</b>
+  at   17.5
+  on   Kings Hwy
+  for  0.0
+
+row 17  background (none)
+  go   <b>QL</b>
+  at   17.5
+  on   TRO Kings Hwy
+  for  1.5
+
+row 18  background #CCCCCC
+  go   <b>R</b>
+  at   19.0
+  on   NY-303 N
+  for  0.2
+
+row 19  background #CCCCCC
+  go   <b>R</b>
+  at   19.3
+  on   Mountain View Ave
+  for  0.0
+
+row 20  background (none)
+  go   <b>BL</b>
+  at   19.3
+  on   S Greenbush Rd
+  for  1.3
+
+row 21  background #CCCCCC
+  go   <b>BR</b>
+  at   20.6
+  on   NY-303 N
+  for  0.1
+
+row 22  background #CCCCCC
+  go   <b>BR</b>
+  at   20.7
+  on   Greenbush Rd
+  for  0.5
+
+row 23  background #CCCCCC
+  go   <b>R</b>
+  at   21.2
+  on   Bradley Pkwy<br/><i>Gap #2: Bradley / Tweed</i>
+  for  0.6
+
+row 24  background #CCCCCC
+  go   <b>BR</b>
+  at   21.8
+  on   TRO Bradley Pkwy
+  for  0.4
+
+row 25  background #CCCCCC
+  go   <b>BR</b>
+  at   22.2
+  on   Co Rd 5 / Park Rd / Tweed
+  for  1.5
+
+row 26  background #CCCCCC
+  go   <b>R</b>
+  at   23.7
+  on   Clausland Mountain Rd
+  for  0.0
+
+row 27  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   23.7
+  on   Top of Bradley Tweed (regroup at 4-way stop)
+  for  1.3
+
+row 28  background (none)
+  go   <b>L</b>
+  at   25.0
+  on   S Greenish Rd ⇒ Mountain View Ave
+  for  1.0
+
+row 29  background #CCCCCC
+  go   <b>BR</b>
+  at   26.0
+  on   Co Rd 15
+  for  3.1
+
+row 30  background (none)
+  go   <b>L</b>
+  at   29.2
+  on   W Nyack Rd
+  for  0.4
+
+row 31  background #CCCCCC
+  go   <b>R</b>
+  at   29.6
+  on   Co Rd 23/Strawtown Rd
+  for  4.6
+
+row 32  background (none)
+  go   <b>L</b>
+  at   34.1
+  on   Congers Road, CR 80
+  for  0.1
+
+row 33  background #CCCCCC
+  go   <b>R</b>
+  at   34.2
+  on   Goebel Road
+  for  1.0
+
+row 34  background (none)
+  go   <b>L</b>
+  at   35.2
+  on   Haverstraw Rd/Old Rte 304
+  for  0.8
+
+row 35  background #CCCCCC
+  go   <b>R</b>
+  at   35.9
+  on   Zukor Rd
+  for  1.2
+
+row 36  background (none)
+  go   <b>L</b>
+  at   37.2
+  on   S Mountain Rd
+  for  0.7
+
+row 37  background #CCCCCC
+  go   <b>R</b>
+  at   37.9
+  on   Little Tor / Co Rd 33<br/><i>Gap #3 - Little Tor</i>
+  for  1.6
+
+row 38  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   39.5
+  on   Top of Little Tor (regroup at trailhead)
+  for  0.8
+
+row 39  background (none)
+  go   <b>L</b>
+  at   40.3
+  on   US-202
+  for  3.2
+
+row 40  background #FFFF00
+  go   <b>PIT</b>
+  at   43.5
+  on   David's Bagels, on left
+  for  0.4
+
+row 41  background #CCCCCC
+  go   <b>R</b>
+  at   43.9
+  on   Ladentown Rd
+  for  0.3
+
+row 42  background #CCCCCC
+  go   <b>R</b>
+  at   44.2
+  on   N Camp Hill Rd [END]
+  for  0.9
+
+row 43  background #CCCCCC
+  go   <b>R</b>
+  at   45.1
+  on   Co Rd 75/Call Hollow Rd
+  for  2.1
+
+row 44  background (none)
+  go   <b>L</b>
+  at   47.2
+  on   Willow Grove Rd
+  for  0.9
+
+row 45  background (none)
+  go   <b>S</b>
+  at   48.2
+  on   Co Rd 106/Gate Hill Rd/Kanawauke Rd
+  for  1.8
+
+row 46  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   50.0
+  on   Top of Gate Hill Climb
+  for  0.9
+
+row 47  background #CCCCCC
+  go   <b>BR</b>
+  at   50.9
+  on   Lake Welch Access (Regroup here)
+  for  0.8
+
+row 48  background (none)
+  go   <b>L</b>
+  at   51.7
+  on   to go around parking lot
+  for  0.4
+
+row 49  background (none)
+  go   <b>L</b>
+  at   52.0
+  on   out of parking lot ⇒ Lake Welch Pkwy
+  for  2.5
+
+row 50  background #FFFF00
+  go   <glyph name="danger"/>
+  at   54.5
+  on   Sharp U-Turn Ahead; when you see this bridge, begin slowing down
+  for  0.2
+
+row 51  background (none)
+  go   <b>L</b>
+  at   54.7
+  on   SHARP U-TURN onto Tiorati Brook Rd<br/><i>Gap #5 - Tiorati (Gear down!)</i>
+  for  0.1
+
+row 52  background #CCCCCC
+  go   <b>BR</b>
+  at   54.8
+  on   TRO Tiorati Brook Rd
+  for  5.2
+
+row 53  background #FFFF00
+  go   <b>PIT</b>
+  at   60.0
+  on   Tiorati Circle (Regroup here after climb)
+  for  4.6
+
+row 54  background #CCCCCC
+  go   <b>R</b>
+  at   64.6
+  on   @ Circle, take 2nd exit towards Bear Mountain
+  for  1.2
+
+row 55  background (none)
+  go   <b>S</b>
+  at   65.8
+  on   Merge onto Palisades Interstate Parkway (TRAFFIC - get right)
+  for  0.1
+
+row 56  background #CCCCCC
+  go   <b>R</b>
+  at   65.9
+  on   Take exit 19 towards Bear Mountain ⇒ 7 Lakes Dr
+  for  1.1
+
+row 57  background (none)
+  go   <b>L</b>
+  at   67.0
+  on   Sharp left onto Perkins Memorial Dr<br/><i>Gap #6 - Bear Mt</i>
+  for  2.1
+
+row 58  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   69.1
+  on   Top of Bear Mt. (Regroup here)
+  for  0.2
+
+row 59  background (none)
+  go   <b>L</b>
+  at   69.3
+  on   TRO Perkins Memorial Dr
+  for  0.1
+
+row 60  background #CCCCCC
+  go   <b>QR</b>
+  at   69.3
+  on   Perkins ⇒ Back down Bear Mt.
+  for  1.9
+
+row 61  background (none)
+  go   <b>BL</b>
+  at   71.3
+  on   Seven Lakes Drive
+  for  1.8
+
+row 62  background (none)
+  go   <b>L</b>
+  at   73.1
+  on   @ Circle, take the 2nd exit towards route 9W
+  for  0.2
+
+row 63  background (none)
+  go   <b>L</b>
+  at   73.3
+  on   into Bear Mountain Inn Parking Lot
+  for  0.3
+
+row 64  background #FFFF00
+  go   <b>PIT</b>
+  at   73.6
+  on   Bear Mountain Inn Vending Machines
+  for  0.2
+
+row 65  background #CCCCCC
+  go   <b>R</b>
+  at   73.8
+  on   Seven Lakes Drive (towards Circle)
+  for  0.1
+
+row 66  background (none)
+  go   <b>L</b>
+  at   73.9
+  on   @ Circle, take the 2nd exit onto S Entrance Rd
+  for  0.8
+
+row 67  background #CCCCCC
+  go   <b>BR</b>
+  at   74.7
+  on   route 9W
+  for  4.4
+
+row 68  background #CCCCCC
+  go   <b>BR</b>
+  at   79.1
+  on   Gays Hill Rd
+  for  0.1
+
+row 69  background #CCCCCC
+  go   <b>R</b>
+  at   79.2
+  on   Sharp right onto Co Rd 118/Mott Farm Rd
+  for  2.3
+
+row 70  background #CCCCCC
+  go   <b>R</b>
+  at   81.5
+  on   Co Rd 69/Queensboro Rd
+  for  1.8
+
+row 71  background #CCCCCC
+  go   <b>R</b>
+  at   83.3
+  on   Co Rd 106/Central Dr
+  for  1.4
+
+row 72  background (none)
+  go   <b>BL</b>
+  at   84.8
+  on   Blanchard Rd
+  for  0.8
+
+row 73  background (none)
+  go   <b>L</b>
+  at   85.5
+  on   Willow Grove Rd
+  for  1.1
+
+row 74  background #CCCCCC
+  go   <b>R</b>
+  at   86.7
+  on   2nd Rd
+  for  0.2
+
+row 75  background #CCCCCC
+  go   <b>R</b>
+  at   86.8
+  on   W Stewart Rd
+  for  0.3
+
+row 76  background #CCCCCC
+  go   <b>R</b>
+  at   87.1
+  on   Ridge Rd
+  for  0.1
+
+row 77  background (none)
+  go   <b>QL</b>
+  at   87.2
+  on   Letchworth Village Rd
+  for  0.1
+
+row 78  background #CCCCCC
+  go   <b>QR</b>
+  at   87.3
+  on   Ridge Rd
+  for  0.7
+
+row 79  background #CCCCCC
+  go   <b>R</b>
+  at   88.0
+  on   Thiells Mt Ivy Rd
+  for  1.4
+
+row 80  background (none)
+  go   <b>L</b>
+  at   89.4
+  on   US-202 E
+  for  0.1
+
+row 81  background #CCCCCC
+  go   <b>QR</b>
+  at   89.4
+  on   NY-45 S
+  for  0.7
+
+row 82  background #CCCCCC
+  go   <b>R</b>
+  at   90.2
+  on   Cooper Morris Dr
+  for  0.1
+
+row 83  background (none)
+  go   <b>S</b>
+  at   90.3
+  on   Make a U-turn
+  for  0.1
+
+row 84  background #CCCCCC
+  go   <b>R</b>
+  at   90.4
+  on   NY-45 S
+  for  0.5
+
+row 85  background #CCCCCC
+  go   <b>R</b>
+  at   91.0
+  on   Pomona Rd
+  for  1.1
+
+row 86  background (none)
+  go   <b>L</b>
+  at   92.1
+  on   McNamara Rd
+  for  0.7
+
+row 87  background #CCCCCC
+  go   <b>R</b>
+  at   92.9
+  on   E Willow Tree Rd
+  for  2.1
+
+row 88  background #CCCCCC
+  go   <b>R</b>
+  at   95.0
+  on   Grandview Ave
+  for  0.5
+
+row 89  background (none)
+  go   <b>BL</b>
+  at   95.4
+  on   Spook Rock Rd
+  for  3.1
+
+row 90  background (none)
+  go   <b>S</b>
+  at   98.6
+  on   Cherry Ln
+  for  2.1
+
+row 91  background (none)
+  go   <b>L</b>
+  at   100.6
+  on   W Saddle River Rd
+  for  1.8
+
+row 92  background (none)
+  go   <b>L</b>
+  at   102.4
+  on   Lake St
+  for  1.8
+
+row 93  background #FFFF00
+  go   <b>PIT</b>
+  at   104.3
+  on   Gas Station on corner
+  for  0.0
+
+row 94  background #CCCCCC
+  go   <b>QR</b>
+  at   104.3
+  on   E Saddle River Rd
+  for  1.9
+
+row 95  background (none)
+  go   <b>L</b>
+  at   106.2
+  on   E Allendale Rd
+  for  0.2
+
+row 96  background #CCCCCC
+  go   <b>R</b>
+  at   106.4
+  on   E Saddle River Rd
+  for  2.8
+
+row 97  background #CCCCCC
+  go   <b>R</b>
+  at   109.2
+  on   TRO E Saddle River Rd
+  for  0.6
+
+row 98  background (none)
+  go   <b>L</b>
+  at   109.8
+  on   E Glen Ave
+  for  1.2
+
+row 99  background #CCCCCC
+  go   <b>BR</b>
+  at   111.0
+  on   Ridgewood Rd
+  for  0.1
+
+row 100  background #CCCCCC
+  go   <b>QR</b>
+  at   111.1
+  on   Pascack Rd
+  for  1.6
+
+row 101  background (none)
+  go   <b>L</b>
+  at   112.7
+  on   Oradell Ave
+  for  2.3
+
+row 102  background #CCCCCC
+  go   <b>R</b>
+  at   114.9
+  on   Grant Ave
+  for  0.2
+
+row 103  background #CCCCCC
+  go   <b>BR</b>
+  at   115.1
+  on   Boulevard
+  for  1.9
+
+row 104  background #FFFF00
+  go   <b>PIT</b>
+  at   117.0
+  on   7-11, on Left
+  for  0.4
+
+row 105  background (none)
+  go   <b>L</b>
+  at   117.4
+  on   Madison Ave
+  for  2.0
+
+row 106  background (none)
+  go   <b>S</b>
+  at   119.4
+  on   @ Circle, take the 1st exit onto Knickerbocker Rd
+  for  1.2
+
+row 107  background (none)
+  go   <b>L</b>
+  at   120.6
+  on   W Clinton Ave
+  for  0.7
+
+row 108  background #CCCCCC
+  go   <b>R</b>
+  at   121.3
+  on   E Clinton Ave
+  for  0.1
+
+row 109  background #CCCCCC
+  go   <b>QR</b>
+  at   121.4
+  on   Dean Dr
+  for  0.1
+
+row 110  background (none)
+  go   <b>QL</b>
+  at   121.5
+  on   Huyler Ave
+  for  0.2
+
+row 111  background (none)
+  go   <b>S</b>
+  at   121.7
+  on   Westervelt Ave
+  for  0.2
+
+row 112  background #CCCCCC
+  go   <b>R</b>
+  at   121.9
+  on   Engle St
+  for  0.1
+
+row 113  background (none)
+  go   <b>L</b>
+  at   122.0
+  on   Woodland Park Dr
+  for  0.4
+
+row 114  background #CCCCCC
+  go   <b>R</b>
+  at   122.4
+  on   Leroy St
+  for  0.1
+
+row 115  background (none)
+  go   <b>QL</b>
+  at   122.5
+  on   Victoria Ln
+  for  0.0
+
+row 116  background #CCCCCC
+  go   <b>BR</b>
+  at   122.5
+  on   Churchill Rd
+  for  0.7
+
+row 117  background #CCCCCC
+  go   <b>R</b>
+  at   123.2
+  on   Woodland St
+  for  0.8
+
+row 118  background (none)
+  go   <b>L</b>
+  at   124.0
+  on   Lyncrest Rd
+  for  0.4
+
+row 119  background #CCCCCC
+  go   <b>R</b>
+  at   124.3
+  on   Summit St
+  for  0.7
+
+row 120  background (none)
+  go   <b>L</b>
+  at   125.0
+  on   E Palisade Ave
+  for  0.4
+
+row 121  background #CCCCCC
+  go   <b>R</b>
+  at   125.5
+  on   Hudson Terrace
+  for  1.4
+
+row 122  background #CCCCCC
+  go
+  at   126.8
+  on   End of route
+  for

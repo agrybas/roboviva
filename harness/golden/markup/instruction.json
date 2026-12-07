@@ -1,0 +1,257 @@
+[
+  {
+    "name": "iL_mnone",
+    "ok": true,
+    "result": "<b>L</b>"
+  },
+  {
+    "name": "iL_mB",
+    "ok": true,
+    "result": "<b>BL</b>"
+  },
+  {
+    "name": "iL_mQ",
+    "ok": true,
+    "result": "<b>QL</b>"
+  },
+  {
+    "name": "iR_mnone",
+    "ok": true,
+    "result": "<b>R</b>"
+  },
+  {
+    "name": "iR_mB",
+    "ok": true,
+    "result": "<b>BR</b>"
+  },
+  {
+    "name": "iR_mQ",
+    "ok": true,
+    "result": "<b>QR</b>"
+  },
+  {
+    "name": "iS_mnone",
+    "ok": true,
+    "result": "<b>S</b>"
+  },
+  {
+    "name": "iS_mB",
+    "ok": true,
+    "result": "<b>BS</b>"
+  },
+  {
+    "name": "iS_mQ",
+    "ok": true,
+    "result": "<b>QS</b>"
+  },
+  {
+    "name": "iPIT_mnone",
+    "ok": true,
+    "result": "<b>PIT</b>"
+  },
+  {
+    "name": "iPIT_mB",
+    "ok": true,
+    "result": "<b>BPIT</b>"
+  },
+  {
+    "name": "iPIT_mQ",
+    "ok": true,
+    "result": "<b>QPIT</b>"
+  },
+  {
+    "name": "i!_mnone",
+    "ok": true,
+    "result": "<glyph name=\"danger\"/>"
+  },
+  {
+    "name": "i!_mB",
+    "ok": true,
+    "result": "<glyph name=\"danger\"/>"
+  },
+  {
+    "name": "i!_mQ",
+    "ok": true,
+    "result": "<glyph name=\"danger\"/>"
+  },
+  {
+    "name": "iX_mnone",
+    "ok": true,
+    "result": "<b>X</b>"
+  },
+  {
+    "name": "iX_mB",
+    "ok": true,
+    "result": "<b>BX</b>"
+  },
+  {
+    "name": "iX_mQ",
+    "ok": true,
+    "result": "<b>QX</b>"
+  },
+  {
+    "name": "iCHC_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>HC</b>"
+  },
+  {
+    "name": "iCHC_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>HC</b>"
+  },
+  {
+    "name": "iCHC_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>HC</b>"
+  },
+  {
+    "name": "iC1_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>1</b>"
+  },
+  {
+    "name": "iC1_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>1</b>"
+  },
+  {
+    "name": "iC1_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>1</b>"
+  },
+  {
+    "name": "iC2_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>2</b>"
+  },
+  {
+    "name": "iC2_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>2</b>"
+  },
+  {
+    "name": "iC2_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>2</b>"
+  },
+  {
+    "name": "iC3_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>3</b>"
+  },
+  {
+    "name": "iC3_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>3</b>"
+  },
+  {
+    "name": "iC3_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>3</b>"
+  },
+  {
+    "name": "iC4_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>4</b>"
+  },
+  {
+    "name": "iC4_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>4</b>"
+  },
+  {
+    "name": "iC4_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>4</b>"
+  },
+  {
+    "name": "iC5_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>5</b>"
+  },
+  {
+    "name": "iC5_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>5</b>"
+  },
+  {
+    "name": "iC5_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>5</b>"
+  },
+  {
+    "name": "i^_mnone",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>End</b>"
+  },
+  {
+    "name": "i^_mB",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>End</b>"
+  },
+  {
+    "name": "i^_mQ",
+    "ok": true,
+    "result": "<glyph name=\"mountain\"/><br/><b>End</b>"
+  },
+  {
+    "name": "i+_mnone",
+    "ok": true,
+    "result": "<glyph name=\"first-aid\"/>"
+  },
+  {
+    "name": "i+_mB",
+    "ok": true,
+    "result": "<glyph name=\"first-aid\"/>"
+  },
+  {
+    "name": "i+_mQ",
+    "ok": true,
+    "result": "<glyph name=\"first-aid\"/>"
+  },
+  {
+    "name": "inone_mnone",
+    "ok": true,
+    "result": ""
+  },
+  {
+    "name": "inone_mB",
+    "ok": true,
+    "result": "<b>B</b>"
+  },
+  {
+    "name": "inone_mQ",
+    "ok": true,
+    "result": "<b>Q</b>"
+  },
+  {
+    "name": "custom_plain",
+    "ok": true,
+    "result": "<b>U</b>"
+  },
+  {
+    "name": "custom_needs_escape",
+    "ok": true,
+    "result": "<b>R&amp;D</b>"
+  },
+  {
+    "name": "custom_backslash",
+    "ok": true,
+    "result": "<b>\\danger</b>"
+  },
+  {
+    "name": "custom_percent",
+    "ok": true,
+    "result": "<b>50%</b>"
+  },
+  {
+    "name": "real_uturn",
+    "ok": true,
+    "result": "<b>Uturn</b>"
+  },
+  {
+    "name": "real_lowercase_right",
+    "ok": true,
+    "result": "<b>right</b>"
+  }
+]

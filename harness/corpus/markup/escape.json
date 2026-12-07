@@ -1,0 +1,127 @@
+[
+  {
+    "name": "empty",
+    "why": "Degenerate input.",
+    "text": ""
+  },
+  {
+    "name": "plain",
+    "why": "No special characters -- must pass through untouched.",
+    "text": "Main St"
+  },
+  {
+    "name": "backslash_single",
+    "why": "The leading rule re.sub(r'\\\\([^\\\\]?)') consumes the char after the backslash.",
+    "text": "\\"
+  },
+  {
+    "name": "backslash_command",
+    "why": "A LaTeX-looking command must be neutralized.",
+    "text": "\\testcommand"
+  },
+  {
+    "name": "backslash_double",
+    "why": "Two backslashes: the [^\\\\] class means the first rule does not pair them.",
+    "text": "\\\\"
+  },
+  {
+    "name": "underscore",
+    "why": "No markup meaning: a plain '_' (legacy escaped it as \\textunderscore).",
+    "text": "_"
+  },
+  {
+    "name": "dollar",
+    "why": "No markup meaning: reaches the page unchanged.",
+    "text": "$"
+  },
+  {
+    "name": "hash",
+    "why": "No markup meaning: reaches the page unchanged.",
+    "text": "#"
+  },
+  {
+    "name": "ampersand",
+    "why": "-> &amp; -- the character Paragraph markup must escape (in legacy LaTeX it would also end the table cell).",
+    "text": "&"
+  },
+  {
+    "name": "pipe",
+    "why": "No markup meaning (legacy drew it in math mode).",
+    "text": "|"
+  },
+  {
+    "name": "less_than",
+    "why": "-> &lt; -- would otherwise open a markup tag.",
+    "text": "<"
+  },
+  {
+    "name": "greater_than",
+    "why": "-> '⇒' -- an ARROW, not a literal '>'. Asymmetric with '<' and almost certainly deliberate: cue sheets write 'A > B' to mean 'A leads to B'.",
+    "text": ">"
+  },
+  {
+    "name": "percent",
+    "why": "No markup meaning (in legacy LaTeX it would comment out the rest of the row).",
+    "text": "%"
+  },
+  {
+    "name": "brace_open",
+    "why": "No markup meaning: reaches the page unchanged.",
+    "text": "{"
+  },
+  {
+    "name": "brace_close",
+    "why": "No markup meaning: reaches the page unchanged.",
+    "text": "}"
+  },
+  {
+    "name": "zwsp",
+    "why": "U+200B survives as a zero-width space (legacy: \\hspace{0pt}, a rule that runs LAST so its own braces are not escaped). Commit 2278d0d.",
+    "text": "a​b"
+  },
+  {
+    "name": "tilde_not_escaped",
+    "why": "'~' is literal text. Legacy never escaped it, so pdflatex drew a non-breaking space instead -- a PDF-tier divergence, not a cue-sheet one.",
+    "text": "~"
+  },
+  {
+    "name": "caret_not_escaped",
+    "why": "'^' is literal text. Legacy never escaped it, and pdflatex aborts the whole render on it (PDF tier).",
+    "text": "^"
+  },
+  {
+    "name": "brackets_not_escaped",
+    "why": "'[' and ']' are NOT escaped.",
+    "text": "[x]"
+  },
+  {
+    "name": "quote_not_escaped",
+    "why": "'\"' is NOT escaped.",
+    "text": "say \"hi\""
+  },
+  {
+    "name": "backtick_not_escaped",
+    "why": "'`' is NOT escaped.",
+    "text": "`"
+  },
+  {
+    "name": "backslash_then_amp",
+    "why": "'\\&' exercises rule order: backslash first, then '&'.",
+    "text": "\\&"
+  },
+  {
+    "name": "all_specials",
+    "why": "The kitchen sink, matching latex_tests.py:97.",
+    "text": "# & $ _ | < > { } \\testcommand \\\\ %"
+  },
+  {
+    "name": "real_street_zwsp",
+    "why": "Verbatim from route 47438923: RWGPS joins street names with a zero-width space.",
+    "text": "Richardsville Rd/​Sagamore Rd"
+  },
+  {
+    "name": "real_amp_street",
+    "why": "Verbatim shape from route 47438923.",
+    "text": "Smith & Wesson Ave"
+  }
+]

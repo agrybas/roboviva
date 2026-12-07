@@ -7,18 +7,21 @@ notices if a route is later edited or made private.
 
 The chain under test is the whole product:
 
-    recorded payload -> cue.Route -> LaTeX document -> PDF
+    recorded payload -> cue.Route -> cue sheet -> PDF
 
 This is the "does a real cue sheet still come out identical" tier. If the unit
 tiers are green and this one is red, the rewrite has changed how the parts
-compose rather than how any single part behaves.
+compose rather than how any single part behaves. The cue sheet goldens are
+harness/golden/approval/<route>.txt; the PDF is checked as in
+test_pdf_render.py.
 """
 import json
 import os
 
 import pytest
 
-from conftest import CORPUS, corpus_names, load_golden, load_golden_text, run_ok
+from conftest import (CORPUS, assert_pdf_matches, assert_sheet_matches,
+                      corpus_names, load_golden, run_ok)
 
 
 def _index():
@@ -28,10 +31,14 @@ def _index():
 def _sheet(run, name):
     """Fetch, parse, render and summarise one real route through the SUT.
 
-    Returns {"route", "tex", "pdf"}: the parsed route dict, the LaTeX source,
+    Returns {"route", "sheet", "pdf"}: the parsed route dict, the cue sheet,
     and the PDF summary.
     """
     return run_ok(run, "approval/index.json", name)
+
+
+def _rows(run, name):
+    return _sheet(run, name)["sheet"]["table"]["rows"]
 
 
 def _fixture(route_id, slug):
@@ -60,13 +67,13 @@ def test_approval_route_end_to_end(sut, expected):
     assert route["name"] == expected["route_name"]
     assert route["length_mi"] == pytest.approx(expected["length_mi"], rel=1e-9)
 
-    actual_tex = sut.make_latex(route)
-    assert actual_tex == load_golden_text(expected["tex"]), (
-        "LaTeX differs for route %s (%s)" % (expected["route_id"],
-                                             expected["route_name"]))
+    sheet = sut.cue_sheet(route)
+    assert_sheet_matches(sheet, expected["cue_sheet"],
+                         "route %s (%s)" % (expected["route_id"],
+                                            expected["route_name"]))
 
-    assert sut.render_pdf(actual_tex) == expected["pdf"], (
-        "PDF summary differs for route %s" % expected["route_id"])
+    assert_pdf_matches(sut.render_pdf(route), expected["pdf"], sheet,
+                       "route %s" % expected["route_id"])
 
 
 def test_production_routes_render(run):
@@ -142,7 +149,7 @@ def test_custom_instruction_tags_on_the_original_test_route(run):
     sheet = _sheet(run, "unit-test-route")
     assert sheet["route"]["name"] == "Roboviva Unit Test Route"
     assert sheet["pdf"]["rendered"] is True
-    assert r"\textbf{Custom}" in sheet["tex"], (
+    assert any(r["go"] == "<b>Custom</b>" for r in _rows(run, "unit-test-route")), (
         "the [Custom] tag reaches the Go column")
 
 
@@ -164,10 +171,11 @@ def test_a_real_public_route_cannot_be_rendered_at_all(run):
     assert any("Missing $ inserted" in line
                for line in sheet["pdf"]["error_excerpt"])
 
-    # The author's markup is neutralized rather than executed.
-    assert r"\textbackslash sum" in sheet["tex"]
-    assert r"\sum{" not in sheet["tex"], (
-        "the raw command must not survive escaping")
+    # The author's markup is neutralized rather than executed: it reaches the
+    # sheet as literal text, braces and caret included.
+    notes = " ".join(r["on"] for r in sheet["sheet"]["table"]["rows"])
+    assert r"\sum{\vec{F}}" in notes
+    assert "^" in notes, "the caret that kills the legacy render is plain text"
 
 
 @pytest.mark.parametrize("name", ["greek-name", "japanese-name-and-body"])

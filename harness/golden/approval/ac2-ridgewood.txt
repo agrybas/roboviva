@@ -1,0 +1,519 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>AC2 Ridgewood 2026 (52.7 mi / 2220 ft)</i>
+header.right       size 10  <i>Route #54141896</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  1.6
+
+row 2  background #CCCCCC
+  go   <b>R</b>
+  at   1.6
+  on   TRO Riverside Dr
+  for  0.2
+
+row 3  background #CCCCCC
+  go   <b>R</b>
+  at   1.8
+  on   W 158th St
+  for  0.3
+
+row 4  background #CCCCCC
+  go   <b>R</b>
+  at   2.1
+  on   W 162nd St
+  for  0.1
+
+row 5  background (none)
+  go   <b>L</b>
+  at   2.2
+  on   Fort Washington Avenue
+  for  0.8
+
+row 6  background (none)
+  go   <b>L</b>
+  at   3.1
+  on   West 179th Street
+  for  0.1
+
+row 7  background (none)
+  go   <b>L</b>
+  at   3.2
+  on   Northwalk
+  for  1.2
+
+row 8  background (none)
+  go   <b>S</b>
+  at   4.5
+  on   Northwalk
+  for  0.2
+
+row 9  background #CCCCCC
+  go   <b>BR</b>
+  at   4.7
+  on   Northwalk
+  for  0.0
+
+row 10  background #CCCCCC
+  go   <b>BR</b>
+  at   4.7
+  on   Northwalk
+  for  0.1
+
+row 11  background #CCCCCC
+  go   <b>R</b>
+  at   4.8
+  on   Hudson Terrace
+  for  1.9
+
+row 12  background (none)
+  go   <b>L</b>
+  at   6.7
+  on   E Palisade Ave
+  for  0.2
+
+row 13  background #CCCCCC
+  go   <b>R</b>
+  at   7.0
+  on   Floyd St
+  for  0.6
+
+row 14  background (none)
+  go   <b>L</b>
+  at   7.5
+  on   Fairview Ave
+  for  0.3
+
+row 15  background #CCCCCC
+  go   <b>R</b>
+  at   7.8
+  on   Booth Ave
+  for  0.2
+
+row 16  background #CCCCCC
+  go   <b>R</b>
+  at   8.0
+  on   N Woodland St
+  for  1.4
+
+row 17  background (none)
+  go   <b>L</b>
+  at   9.4
+  on   E Clinton Ave -- GO SLOW FOR NEXT TURN!
+  for  0.3
+
+row 18  background #CCCCCC
+  go   <b>R</b>
+  at   9.7
+  on   Ridge Rd
+  for  0.2
+
+row 19  background #CCCCCC
+  go   <b>R</b>
+  at   9.9
+  on   Berkeley Dr
+  for  0.3
+
+row 20  background (none)
+  go   <b>L</b>
+  at   10.2
+  on   Highwood Ave
+  for  0.8
+
+row 21  background #CCCCCC
+  go   <b>R</b>
+  at   11.0
+  on   Park St
+  for  0.2
+
+row 22  background (none)
+  go   <b>L</b>
+  at   11.3
+  on   Hudson Ave
+  for  0.0
+
+row 23  background #CCCCCC
+  go   <b>QR</b>
+  at   11.3
+  on   Knoll Rd
+  for  0.2
+
+row 24  background #CCCCCC
+  go   <b>R</b>
+  at   11.6
+  on   Engle St
+  for  1.0
+
+row 25  background #CCCCCC
+  go   <b>R</b>
+  at   12.6
+  on   Turn slight right onto Grant Avenue
+  for  0.0
+
+row 26  background (none)
+  go   <b>BL</b>
+  at   12.6
+  on   Grant Avenue
+  for  0.8
+
+row 27  background #CCCCCC
+  go   <b>R</b>
+  at   13.5
+  on   Knickerbocker Rd
+  for  2.5
+
+row 28  background (none)
+  go   <b>L</b>
+  at   15.9
+  on   Closter Rd
+  for  0.2
+
+row 29  background #CCCCCC
+  go   <b>R</b>
+  at   16.1
+  on   Schraalenburgh Rd
+  for  0.2
+
+row 30  background (none)
+  go   <b>L</b>
+  at   16.3
+  on   Harriot Ave
+  for  3.2
+
+row 31  background (none)
+  go   <b>L</b>
+  at   19.5
+  on   Piermont Ave
+  for  1.6
+
+row 32  background #CCCCCC
+  go   <b>R</b>
+  at   21.1
+  on   Broadway
+  for  1.0
+
+row 33  background (none)
+  go   <b>L</b>
+  at   22.1
+  on   Woodcliff Ave
+  for  0.5
+
+row 34  background #CCCCCC
+  go   <b>R</b>
+  at   22.6
+  on   Pascack Rd
+  for  0.7
+
+row 35  background (none)
+  go   <b>L</b>
+  at   23.3
+  on   Fremont Ave
+  for  0.7
+
+row 36  background #CCCCCC
+  go   <b>R</b>
+  at   24.1
+  on   Spring Valley Rd
+  for  0.4
+
+row 37  background (none)
+  go   <b>L</b>
+  at   24.4
+  on   Brae Blvd
+  for  0.6
+
+row 38  background #CCCCCC
+  go   <b>R</b>
+  at   25.0
+  on   Philips Pkwy/\u{200B}Van Riper Rd
+  for  0.4
+
+row 39  background (none)
+  go   <b>L</b>
+  at   25.4
+  on   Mercedes Dr
+  for  0.2
+
+row 40  background #FFFF00
+  go   <b>PIT</b>
+  at   25.6
+  on   LUNCH -- WEGMANS
+  for  0.2
+
+row 41  background (none)
+  go   <b>L</b>
+  at   25.8
+  on   W Grand Ave
+  for  1.0
+
+row 42  background (none)
+  go   <b>S</b>
+  at   26.8
+  on   Lake St
+  for  1.1
+
+row 43  background (none)
+  go   <b>L</b>
+  at   27.8
+  on   W Saddle River Rd
+  for  1.9
+
+row 44  background (none)
+  go   <b>L</b>
+  at   29.7
+  on   E Allendale Rd
+  for  0.0
+
+row 45  background #CCCCCC
+  go   <b>QR</b>
+  at   29.7
+  on   Quick right onto W Saddle River Rd
+  for  1.2
+
+row 46  background (none)
+  go   <b>L</b>
+  at   30.9
+  on   Lower Cross Rd
+  for  0.4
+
+row 47  background #CCCCCC
+  go   <b>R</b>
+  at   31.3
+  on   E Saddle River Rd
+  for  1.7
+
+row 48  background #CCCCCC
+  go   <b>R</b>
+  at   33.0
+  on   TRO E Saddle River Rd
+  for  0.6
+
+row 49  background (none)
+  go   <b>L</b>
+  at   33.6
+  on   E Glen Ave
+  for  2.2
+
+row 50  background (none)
+  go   <b>L</b>
+  at   35.9
+  on   Forest Ave
+  for  0.8
+
+row 51  background #CCCCCC
+  go   <b>R</b>
+  at   36.7
+  on   Washington Ave
+  for  0.7
+
+row 52  background (none)
+  go   <b>BL</b>
+  at   37.4
+  on   Westwood Ave
+  for  0.1
+
+row 53  background #FFFF00
+  go   <b>PIT</b>
+  at   37.4
+  on   FLUIDS -- Goldberg's
+  for  0.1
+
+row 54  background #CCCCCC
+  go   <b>R</b>
+  at   37.6
+  on   Harrington Ave
+  for  0.1
+
+row 55  background (none)
+  go   <b>QL</b>
+  at   37.6
+  on   Park Pl
+  for  0.0
+
+row 56  background #CCCCCC
+  go   <b>QR</b>
+  at   37.7
+  on   Westwood Ave
+  for  0.4
+
+row 57  background (none)
+  go   <b>S</b>
+  at   38.1
+  on   Demarest Ave
+  for  0.3
+
+row 58  background #CCCCCC
+  go   <b>R</b>
+  at   38.4
+  on   Cedar Ln
+  for  0.1
+
+row 59  background (none)
+  go   <b>BL</b>
+  at   38.4
+  on   Cleveland Ave
+  for  0.4
+
+row 60  background #CCCCCC
+  go   <b>R</b>
+  at   38.8
+  on   TRO Cleveland Ave
+  for  0.3
+
+row 61  background #CCCCCC
+  go   <b>R</b>
+  at   39.1
+  on   Rivervale Rd
+  for  1.7
+
+row 62  background #CCCCCC
+  go   <b>R</b>
+  at   40.8
+  on   Parkside Rd
+  for  0.8
+
+row 63  background #CCCCCC
+  go   <b>BR</b>
+  at   41.6
+  on   Elm St
+  for  0.1
+
+row 64  background #CCCCCC
+  go   <b>QR</b>
+  at   41.7
+  on   Schraalenburgh Rd
+  for  1.8
+
+row 65  background (none)
+  go   <b>L</b>
+  at   43.5
+  on   Hardenburgh Ave
+  for  1.1
+
+row 66  background #CCCCCC
+  go   <b>R</b>
+  at   44.6
+  on   County Rd
+  for  0.2
+
+row 67  background #CCCCCC
+  go   <b>R</b>
+  at   44.9
+  on   Piermont Rd
+  for  1.5
+
+row 68  background (none)
+  go   <b>L</b>
+  at   46.4
+  on   Prospect Terrace
+  for  0.2
+
+row 69  background #CCCCCC
+  go   <b>R</b>
+  at   46.6
+  on   Magnolia Ave
+  for  0.5
+
+row 70  background #CCCCCC
+  go   <b>R</b>
+  at   47.1
+  on   Hillside Ave
+  for  0.0
+
+row 71  background (none)
+  go   <b>QL</b>
+  at   47.1
+  on   New St
+  for  0.1
+
+row 72  background (none)
+  go   <b>S</b>
+  at   47.2
+  on   Dean Dr -- WARNING! Oncoming traffic does not stop
+  for  0.7
+
+row 73  background (none)
+  go   <b>L</b>
+  at   47.8
+  on   Elm St
+  for  0.6
+
+row 74  background #CCCCCC
+  go   <b>R</b>
+  at   48.4
+  on   Leroy St
+  for  0.5
+
+row 75  background (none)
+  go   <b>L</b>
+  at   49.0
+  on   Davison Pl
+  for  0.1
+
+row 76  background #CCCCCC
+  go   <b>BR</b>
+  at   49.1
+  on   Lydecker St
+  for  0.6
+
+row 77  background (none)
+  go   <b>L</b>
+  at   49.7
+  on   Walnut St
+  for  0.6
+
+row 78  background (none)
+  go   <b>L</b>
+  at   50.2
+  on   N Woodland St
+  for  0.1
+
+row 79  background #CCCCCC
+  go   <b>R</b>
+  at   50.3
+  on   Pershing Rd
+  for  0.5
+
+row 80  background #CCCCCC
+  go   <b>R</b>
+  at   50.8
+  on   Floyd St
+  for  0.3
+
+row 81  background (none)
+  go   <b>L</b>
+  at   51.1
+  on   E Palisade Ave
+  for  0.2
+
+row 82  background #CCCCCC
+  go   <b>R</b>
+  at   51.3
+  on   Hudson Terrace
+  for  1.4
+
+row 83  background #CCCCCC
+  go
+  at   52.7
+  on   End of route
+  for

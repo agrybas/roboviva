@@ -1,0 +1,111 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>Glyph Sampler (15.0 mi / 500 ft)</i>
+header.right       size 10  <i>Route #7</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background (none)
+  go   <b>L</b>
+  at   0.0
+  on   Point number 0
+  for  1.0
+
+row 2  background (none)
+  go   <b>R</b>
+  at   1.0
+  on   Point number 1
+  for  1.0
+
+row 3  background (none)
+  go   <b>S</b>
+  at   2.0
+  on   Point number 2
+  for  1.0
+
+row 4  background (none)
+  go   <b>PIT</b>
+  at   3.0
+  on   Point number 3
+  for  1.0
+
+row 5  background (none)
+  go   <glyph name="danger"/>
+  at   4.0
+  on   Point number 4
+  for  1.0
+
+row 6  background (none)
+  go   <b>X</b>
+  at   5.0
+  on   Point number 5
+  for  1.0
+
+row 7  background (none)
+  go   <glyph name="mountain"/><br/><b>HC</b>
+  at   6.0
+  on   Point number 6
+  for  1.0
+
+row 8  background (none)
+  go   <glyph name="mountain"/><br/><b>1</b>
+  at   7.0
+  on   Point number 7
+  for  1.0
+
+row 9  background (none)
+  go   <glyph name="mountain"/><br/><b>2</b>
+  at   8.0
+  on   Point number 8
+  for  1.0
+
+row 10  background (none)
+  go   <glyph name="mountain"/><br/><b>3</b>
+  at   9.0
+  on   Point number 9
+  for  1.0
+
+row 11  background (none)
+  go   <glyph name="mountain"/><br/><b>4</b>
+  at   10.0
+  on   Point number 10
+  for  1.0
+
+row 12  background (none)
+  go   <glyph name="mountain"/><br/><b>5</b>
+  at   11.0
+  on   Point number 11
+  for  1.0
+
+row 13  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   12.0
+  on   Point number 12
+  for  1.0
+
+row 14  background (none)
+  go   <glyph name="first-aid"/>
+  at   13.0
+  on   Point number 13
+  for  1.0
+
+row 15  background (none)
+  go
+  at   14.0
+  on   Point number 14
+  for  1.0

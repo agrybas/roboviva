@@ -15,7 +15,9 @@ import os
 
 import pytest
 
+import cuesheet
 from sut import Sut, make_backend
+from tex2markup import TexParseError
 
 HARNESS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                         ".."))
@@ -67,20 +69,20 @@ def _http(sut, c):
 
 
 def _approval(sut, c):
-    """recorded payload -> Route -> .tex -> PDF summary, as generate_approval."""
+    """Recorded payload -> Route -> cue sheet -> PDF, as generate_approval."""
     fetched = _fetch_json(sut, c)
     if not fetched["ok"]:
         raise AssertionError("fetch failed: %s" % fetched.get("error"))
     route = fetched["route"]
-    tex = sut.make_latex(route)
-    return {"route": route, "tex": tex, "pdf": sut.render_pdf(tex)}
+    return {"route": route, "sheet": sut.cue_sheet(route),
+            "pdf": sut.render_pdf(route)}
 
 
 # Keyed by the GOLDEN file a named test used to read. Each entry says which
 # corpus file holds the inputs and how to run one case through the SUT, so
-# run(sut)(golden_rel, name) yields the outcome the golden recorded for that
-# case -- but produced by the implementation under test. Mirrors
-# oracle/generate.py; keep the two in step.
+# run(golden_rel, name) yields the outcome the golden recorded for that case --
+# but produced by the implementation under test. Mirrors oracle/generate.py
+# and oracle/generate_markup.py; keep them in step.
 RUNNERS = {
     "http/endpoints.json": ("http/endpoints.json", _http),
     "cli/scripts.json": ("cli/scripts.json",
@@ -95,12 +97,12 @@ RUNNERS = {
     "model/adjust_start_end.json": ("model/adjust_start_end.json",
                                     lambda s, c: s.adjust_start_and_end(
                                         c["route"])),
-    "latex/entry_rows.json": ("latex/entry_rows.json",
-                              lambda s, c: s.entry_to_latex_row(c["entry"])),
-    "latex/documents.json": ("latex/documents.json",
-                             lambda s, c: s.make_latex(c["route"])),
-    "pdf/documents.json": ("latex/documents.json",
-                           lambda s, c: s.render_pdf(s.make_latex(c["route"]))),
+    "markup/rows.json": ("markup/rows.json",
+                         lambda s, c: s.cue_row(c["entry"])),
+    "markup/documents.json": ("markup/documents.json",
+                              lambda s, c: s.cue_sheet(c["route"])),
+    "pdf/documents.json": ("markup/documents.json",
+                           lambda s, c: s.render_pdf(c["route"])),
     "approval/index.json": ("rwgps/approval.json", _approval),
 }
 
@@ -142,7 +144,9 @@ def run(sut):
             try:
                 cache[key] = {"ok": True,
                               "result": call(sut, cases[corpus_rel][name])}
-            except NotImplementedError:
+            except (NotImplementedError, TexParseError):
+                # Not behaviours of the SUT: a missing operation, or LaTeX
+                # the translator cannot read (a harness bug).
                 raise
             except Exception as exc:
                 cache[key] = {"ok": False, "error": {
@@ -159,6 +163,51 @@ def run_ok(run, golden_rel, name):
     assert outcome["ok"], "%s %s failed: %s" % (golden_rel, name,
                                                 outcome.get("error"))
     return outcome["result"]
+
+
+def assert_sheet_matches(sheet, golden_rel, why=""):
+    """Compare a cue sheet with its text golden, failing with a unified diff."""
+    actual = cuesheet.to_text(sheet)
+    expected = load_golden_text(golden_rel)
+    if actual != expected:
+        pytest.fail("cue sheet differs from harness/golden/%s\n  why: %s\n\n%s"
+                    % (golden_rel, why,
+                       cuesheet.diff(expected, actual, golden_rel, "sut")),
+                    pytrace=False)
+
+
+def assert_pdf_matches(summary, expected, sheet, label):
+    """Check a rendered PDF against the legacy record and its own cue sheet.
+
+    Across implementations only what does not depend on typesetting is
+    compared: whether a PDF was produced at all, and the page size. Within an
+    implementation, every row's visible words (At, On, For) must appear in the
+    PDF's text layer in order, along with the header's -- so a renderer cannot
+    drop or reorder what its own cue sheet says.
+    """
+    assert summary["rendered"] == expected["rendered"], (
+        "%s: rendered=%r, legacy rendered=%r (%s)"
+        % (label, summary["rendered"], expected["rendered"],
+           summary.get("error_excerpt") or expected.get("error_excerpt")))
+    if not summary["rendered"]:
+        return
+    sizes = {(p["width_pt"], p["height_pt"]) for p in summary["pages"]}
+    legacy = {(p["width_pt"], p["height_pt"]) for p in expected["pages"]}
+    assert sizes == legacy, "%s: page sizes %r, legacy %r" % (label, sizes,
+                                                              legacy)
+    text = " ".join(p["text"] for p in summary["pages"])
+    words = []
+    for row in sheet["table"]["rows"]:
+        for cell in ("at", "on", "for"):
+            words += cuesheet.visible_words(row[cell])
+    missing = cuesheet.words_in_order(words, text)
+    assert missing is None, (
+        "%s: row text %r not found (in order) in the PDF text layer"
+        % (label, missing))
+    for side in ("left", "right"):
+        for w in cuesheet.visible_words(sheet["header"][side]):
+            assert cuesheet.words_in_order([w], text) is None, (
+                "%s: header word %r missing from the PDF" % (label, w))
 
 
 def load_corpus(relpath):
@@ -183,7 +232,7 @@ def load_golden(relpath):
 
 
 def load_golden_text(relpath):
-    """Load a golden that is a real file (a .tex document) rather than JSON."""
+    """Load a golden that is a real file (a .txt cue sheet) rather than JSON."""
     path = os.path.join(GOLDEN, relpath)
     if not os.path.exists(path):
         raise RuntimeError(

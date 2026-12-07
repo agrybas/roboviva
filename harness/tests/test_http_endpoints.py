@@ -63,7 +63,7 @@ def test_regeneration_invokes_pdflatex_twice(run):
 
     Pinned so the rewrite drops it as a decision rather than inheriting it.
     """
-    assert _scenario(run, "regeneration_runs_pdflatex_twice")["pdflatex_calls"] == 2
+    assert _scenario(run, "regeneration_runs_pdflatex_twice")["pdf_render_calls"] == 2
 
 
 def test_unchanged_etag_skips_rendering_entirely(run):
@@ -74,12 +74,12 @@ def test_unchanged_etag_skips_rendering_entirely(run):
     """
     s = _scenario(run, "unchanged_etag_skips_rendering")
     assert len(_http_steps(run, "unchanged_etag_skips_rendering")) == 2
-    assert s["pdflatex_calls"] == 2, "the second request must render nothing"
+    assert s["pdf_render_calls"] == 2, "the second request must render nothing"
 
 
 def test_changed_etag_triggers_a_fresh_render(run):
     """An edited route re-renders: 2 requests x 2 calls = 4."""
-    assert _scenario(run, "changed_etag_regenerates")["pdflatex_calls"] == 4
+    assert _scenario(run, "changed_etag_regenerates")["pdf_render_calls"] == 4
 
 
 def test_conditional_request_is_sent_upstream(run):
@@ -170,7 +170,7 @@ def test_write_failure_happens_between_the_two_pdflatex_calls(run):
     views.py:101 before the second call at :102 can run. A neat confirmation of
     exactly where the duplicated work sits.
     """
-    assert _scenario(run, "unwritable_cache_dir_guru_0xCE")["pdflatex_calls"] == 1
+    assert _scenario(run, "unwritable_cache_dir_guru_0xCE")["pdf_render_calls"] == 1
 
 
 def test_missing_cache_dir_is_the_fresh_clone_experience(run):

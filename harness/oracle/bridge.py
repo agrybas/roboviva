@@ -363,7 +363,8 @@ def op_http(args):
 
     return {
         "responses": responses,
-        "pdflatex_calls": pdf.calls,
+        # Renderer-neutral name: the rewrite counts ReportLab renders.
+        "pdf_render_calls": pdf.calls,
         "rwgps_requests": net.requests,
     }
 

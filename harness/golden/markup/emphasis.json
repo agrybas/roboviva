@@ -1,0 +1,187 @@
+[
+  {
+    "name": "legacy_basic_emph",
+    "ok": true,
+    "result": "<i>foo</i>"
+  },
+  {
+    "name": "legacy_basic_strong",
+    "ok": true,
+    "result": "<b>foo</b>"
+  },
+  {
+    "name": "legacy_strong_internal",
+    "ok": true,
+    "result": "foo<b>bar</b>baz"
+  },
+  {
+    "name": "legacy_emph_internal",
+    "ok": true,
+    "result": "foo<i>bar</i>baz"
+  },
+  {
+    "name": "legacy_emph_noclose",
+    "ok": true,
+    "result": "*foobar"
+  },
+  {
+    "name": "legacy_strong_noclose",
+    "ok": true,
+    "result": "**foobar"
+  },
+  {
+    "name": "legacy_emph_unbalanced",
+    "ok": true,
+    "result": "*<i>foobar</i>"
+  },
+  {
+    "name": "legacy_emph_unbalanced2",
+    "ok": true,
+    "result": "<i>foobar</i>*"
+  },
+  {
+    "name": "legacy_emph_strong_together",
+    "ok": true,
+    "result": "<i><b>foobar</b></i>"
+  },
+  {
+    "name": "legacy_star_with_escape",
+    "ok": true,
+    "result": "<b>foo \\* bar \\* baz</b>"
+  },
+  {
+    "name": "legacy_star_with_space",
+    "ok": true,
+    "result": "<b>foo * bar * baz</b>"
+  },
+  {
+    "name": "legacy_strong_in_emph",
+    "ok": true,
+    "result": "<i><b>strong</b> in emph</i>"
+  },
+  {
+    "name": "legacy_emph_in_strong",
+    "ok": true,
+    "result": "<b><i>emph</i> in strong</b>"
+  },
+  {
+    "name": "legacy_emph_in_strong_internal",
+    "ok": true,
+    "result": "<b>foo <i>bar</i> baz</b>"
+  },
+  {
+    "name": "legacy_strong_in_emph_internal",
+    "ok": true,
+    "result": "<i>foo <b>bar</b> baz</i>"
+  },
+  {
+    "name": "legacy_in_emph_strong",
+    "ok": true,
+    "result": "<i>in emph <b>strong</b></i>"
+  },
+  {
+    "name": "legacy_in_strong_emph",
+    "ok": true,
+    "result": "<b>in strong <i>emph</i></b>"
+  },
+  {
+    "name": "legacy_odd_nestings",
+    "ok": true,
+    "result": "<i>bar <i>baz</i></i>"
+  },
+  {
+    "name": "legacy_odd_nestings2",
+    "ok": true,
+    "result": "<i><i>bar</i> baz</i>"
+  },
+  {
+    "name": "legacy_pathological_nesting",
+    "ok": true,
+    "result": "<b>foo</b>bar<b>baz</b>"
+  },
+  {
+    "name": "legacy_delimiter_closing",
+    "ok": true,
+    "result": "<i>foo<b>bar</b></i>"
+  },
+  {
+    "name": "legacy_mismatches1",
+    "ok": true,
+    "result": "<i>bar</i>**"
+  },
+  {
+    "name": "legacy_mismatches2",
+    "ok": true,
+    "result": "**<i>foo</i>"
+  },
+  {
+    "name": "legacy_mismatches3",
+    "ok": true,
+    "result": "*<b>bar</b>"
+  },
+  {
+    "name": "legacy_mismatches4",
+    "ok": true,
+    "result": "<b>bar</b>*"
+  },
+  {
+    "name": "legacy_mismatches5",
+    "ok": true,
+    "result": "***foo <i>bar</i>"
+  },
+  {
+    "name": "empty",
+    "ok": true,
+    "result": ""
+  },
+  {
+    "name": "no_markup",
+    "ok": true,
+    "result": "Main St"
+  },
+  {
+    "name": "single_star",
+    "ok": true,
+    "result": "*"
+  },
+  {
+    "name": "double_star",
+    "ok": true,
+    "result": "**"
+  },
+  {
+    "name": "triple_star",
+    "ok": true,
+    "result": "***"
+  },
+  {
+    "name": "star_space_only",
+    "ok": true,
+    "result": "a * b"
+  },
+  {
+    "name": "doublestar_space_only",
+    "ok": true,
+    "result": "a ** b"
+  },
+  {
+    "name": "escaped_underscore",
+    "ok": true,
+    "result": "foo_bar"
+  },
+  {
+    "name": "after_escape_backslash",
+    "ok": true,
+    "result": "\\foo <i>bar</i>"
+  },
+  {
+    "name": "after_escape_underscore",
+    "ok": true,
+    "result": "a_b <b>c</b>"
+  },
+  {
+    "name": "emph_with_escaped_specials",
+    "ok": true,
+    "result": "<b>$5 toll</b>"
+  }
+]

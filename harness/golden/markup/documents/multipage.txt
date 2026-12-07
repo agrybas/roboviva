@@ -1,0 +1,741 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>Long Route (60.0 mi / 5000 ft)</i>
+header.right       size 10  <i>Route #10</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background (none)
+  go   <b>L</b>
+  at   0.0
+  on   Street number 0
+  for  0.5
+
+row 2  background #CCCCCC
+  go   <b>R</b>
+  at   0.5
+  on   Street number 1
+  for  0.5
+
+row 3  background (none)
+  go   <b>L</b>
+  at   1.0
+  on   Street number 2
+  for  0.5
+
+row 4  background #CCCCCC
+  go   <b>R</b>
+  at   1.5
+  on   Street number 3
+  for  0.5
+
+row 5  background (none)
+  go   <b>L</b>
+  at   2.0
+  on   Street number 4
+  for  0.5
+
+row 6  background #CCCCCC
+  go   <b>R</b>
+  at   2.5
+  on   Street number 5
+  for  0.5
+
+row 7  background (none)
+  go   <b>L</b>
+  at   3.0
+  on   Street number 6
+  for  0.5
+
+row 8  background #CCCCCC
+  go   <b>R</b>
+  at   3.5
+  on   Street number 7
+  for  0.5
+
+row 9  background (none)
+  go   <b>L</b>
+  at   4.0
+  on   Street number 8
+  for  0.5
+
+row 10  background #CCCCCC
+  go   <b>R</b>
+  at   4.5
+  on   Street number 9
+  for  0.5
+
+row 11  background (none)
+  go   <b>L</b>
+  at   5.0
+  on   Street number 10
+  for  0.5
+
+row 12  background #CCCCCC
+  go   <b>R</b>
+  at   5.5
+  on   Street number 11
+  for  0.5
+
+row 13  background (none)
+  go   <b>L</b>
+  at   6.0
+  on   Street number 12
+  for  0.5
+
+row 14  background #CCCCCC
+  go   <b>R</b>
+  at   6.5
+  on   Street number 13
+  for  0.5
+
+row 15  background (none)
+  go   <b>L</b>
+  at   7.0
+  on   Street number 14
+  for  0.5
+
+row 16  background #CCCCCC
+  go   <b>R</b>
+  at   7.5
+  on   Street number 15
+  for  0.5
+
+row 17  background (none)
+  go   <b>L</b>
+  at   8.0
+  on   Street number 16
+  for  0.5
+
+row 18  background #CCCCCC
+  go   <b>R</b>
+  at   8.5
+  on   Street number 17
+  for  0.5
+
+row 19  background (none)
+  go   <b>L</b>
+  at   9.0
+  on   Street number 18
+  for  0.5
+
+row 20  background #CCCCCC
+  go   <b>R</b>
+  at   9.5
+  on   Street number 19
+  for  0.5
+
+row 21  background (none)
+  go   <b>L</b>
+  at   10.0
+  on   Street number 20
+  for  0.5
+
+row 22  background #CCCCCC
+  go   <b>R</b>
+  at   10.5
+  on   Street number 21
+  for  0.5
+
+row 23  background (none)
+  go   <b>L</b>
+  at   11.0
+  on   Street number 22
+  for  0.5
+
+row 24  background #CCCCCC
+  go   <b>R</b>
+  at   11.5
+  on   Street number 23
+  for  0.5
+
+row 25  background (none)
+  go   <b>L</b>
+  at   12.0
+  on   Street number 24
+  for  0.5
+
+row 26  background #CCCCCC
+  go   <b>R</b>
+  at   12.5
+  on   Street number 25
+  for  0.5
+
+row 27  background (none)
+  go   <b>L</b>
+  at   13.0
+  on   Street number 26
+  for  0.5
+
+row 28  background #CCCCCC
+  go   <b>R</b>
+  at   13.5
+  on   Street number 27
+  for  0.5
+
+row 29  background (none)
+  go   <b>L</b>
+  at   14.0
+  on   Street number 28
+  for  0.5
+
+row 30  background #CCCCCC
+  go   <b>R</b>
+  at   14.5
+  on   Street number 29
+  for  0.5
+
+row 31  background (none)
+  go   <b>L</b>
+  at   15.0
+  on   Street number 30
+  for  0.5
+
+row 32  background #CCCCCC
+  go   <b>R</b>
+  at   15.5
+  on   Street number 31
+  for  0.5
+
+row 33  background (none)
+  go   <b>L</b>
+  at   16.0
+  on   Street number 32
+  for  0.5
+
+row 34  background #CCCCCC
+  go   <b>R</b>
+  at   16.5
+  on   Street number 33
+  for  0.5
+
+row 35  background (none)
+  go   <b>L</b>
+  at   17.0
+  on   Street number 34
+  for  0.5
+
+row 36  background #CCCCCC
+  go   <b>R</b>
+  at   17.5
+  on   Street number 35
+  for  0.5
+
+row 37  background (none)
+  go   <b>L</b>
+  at   18.0
+  on   Street number 36
+  for  0.5
+
+row 38  background #CCCCCC
+  go   <b>R</b>
+  at   18.5
+  on   Street number 37
+  for  0.5
+
+row 39  background (none)
+  go   <b>L</b>
+  at   19.0
+  on   Street number 38
+  for  0.5
+
+row 40  background #CCCCCC
+  go   <b>R</b>
+  at   19.5
+  on   Street number 39
+  for  0.5
+
+row 41  background (none)
+  go   <b>L</b>
+  at   20.0
+  on   Street number 40
+  for  0.5
+
+row 42  background #CCCCCC
+  go   <b>R</b>
+  at   20.5
+  on   Street number 41
+  for  0.5
+
+row 43  background (none)
+  go   <b>L</b>
+  at   21.0
+  on   Street number 42
+  for  0.5
+
+row 44  background #CCCCCC
+  go   <b>R</b>
+  at   21.5
+  on   Street number 43
+  for  0.5
+
+row 45  background (none)
+  go   <b>L</b>
+  at   22.0
+  on   Street number 44
+  for  0.5
+
+row 46  background #CCCCCC
+  go   <b>R</b>
+  at   22.5
+  on   Street number 45
+  for  0.5
+
+row 47  background (none)
+  go   <b>L</b>
+  at   23.0
+  on   Street number 46
+  for  0.5
+
+row 48  background #CCCCCC
+  go   <b>R</b>
+  at   23.5
+  on   Street number 47
+  for  0.5
+
+row 49  background (none)
+  go   <b>L</b>
+  at   24.0
+  on   Street number 48
+  for  0.5
+
+row 50  background #CCCCCC
+  go   <b>R</b>
+  at   24.5
+  on   Street number 49
+  for  0.5
+
+row 51  background (none)
+  go   <b>L</b>
+  at   25.0
+  on   Street number 50
+  for  0.5
+
+row 52  background #CCCCCC
+  go   <b>R</b>
+  at   25.5
+  on   Street number 51
+  for  0.5
+
+row 53  background (none)
+  go   <b>L</b>
+  at   26.0
+  on   Street number 52
+  for  0.5
+
+row 54  background #CCCCCC
+  go   <b>R</b>
+  at   26.5
+  on   Street number 53
+  for  0.5
+
+row 55  background (none)
+  go   <b>L</b>
+  at   27.0
+  on   Street number 54
+  for  0.5
+
+row 56  background #CCCCCC
+  go   <b>R</b>
+  at   27.5
+  on   Street number 55
+  for  0.5
+
+row 57  background (none)
+  go   <b>L</b>
+  at   28.0
+  on   Street number 56
+  for  0.5
+
+row 58  background #CCCCCC
+  go   <b>R</b>
+  at   28.5
+  on   Street number 57
+  for  0.5
+
+row 59  background (none)
+  go   <b>L</b>
+  at   29.0
+  on   Street number 58
+  for  0.5
+
+row 60  background #CCCCCC
+  go   <b>R</b>
+  at   29.5
+  on   Street number 59
+  for  0.5
+
+row 61  background (none)
+  go   <b>L</b>
+  at   30.0
+  on   Street number 60
+  for  0.5
+
+row 62  background #CCCCCC
+  go   <b>R</b>
+  at   30.5
+  on   Street number 61
+  for  0.5
+
+row 63  background (none)
+  go   <b>L</b>
+  at   31.0
+  on   Street number 62
+  for  0.5
+
+row 64  background #CCCCCC
+  go   <b>R</b>
+  at   31.5
+  on   Street number 63
+  for  0.5
+
+row 65  background (none)
+  go   <b>L</b>
+  at   32.0
+  on   Street number 64
+  for  0.5
+
+row 66  background #CCCCCC
+  go   <b>R</b>
+  at   32.5
+  on   Street number 65
+  for  0.5
+
+row 67  background (none)
+  go   <b>L</b>
+  at   33.0
+  on   Street number 66
+  for  0.5
+
+row 68  background #CCCCCC
+  go   <b>R</b>
+  at   33.5
+  on   Street number 67
+  for  0.5
+
+row 69  background (none)
+  go   <b>L</b>
+  at   34.0
+  on   Street number 68
+  for  0.5
+
+row 70  background #CCCCCC
+  go   <b>R</b>
+  at   34.5
+  on   Street number 69
+  for  0.5
+
+row 71  background (none)
+  go   <b>L</b>
+  at   35.0
+  on   Street number 70
+  for  0.5
+
+row 72  background #CCCCCC
+  go   <b>R</b>
+  at   35.5
+  on   Street number 71
+  for  0.5
+
+row 73  background (none)
+  go   <b>L</b>
+  at   36.0
+  on   Street number 72
+  for  0.5
+
+row 74  background #CCCCCC
+  go   <b>R</b>
+  at   36.5
+  on   Street number 73
+  for  0.5
+
+row 75  background (none)
+  go   <b>L</b>
+  at   37.0
+  on   Street number 74
+  for  0.5
+
+row 76  background #CCCCCC
+  go   <b>R</b>
+  at   37.5
+  on   Street number 75
+  for  0.5
+
+row 77  background (none)
+  go   <b>L</b>
+  at   38.0
+  on   Street number 76
+  for  0.5
+
+row 78  background #CCCCCC
+  go   <b>R</b>
+  at   38.5
+  on   Street number 77
+  for  0.5
+
+row 79  background (none)
+  go   <b>L</b>
+  at   39.0
+  on   Street number 78
+  for  0.5
+
+row 80  background #CCCCCC
+  go   <b>R</b>
+  at   39.5
+  on   Street number 79
+  for  0.5
+
+row 81  background (none)
+  go   <b>L</b>
+  at   40.0
+  on   Street number 80
+  for  0.5
+
+row 82  background #CCCCCC
+  go   <b>R</b>
+  at   40.5
+  on   Street number 81
+  for  0.5
+
+row 83  background (none)
+  go   <b>L</b>
+  at   41.0
+  on   Street number 82
+  for  0.5
+
+row 84  background #CCCCCC
+  go   <b>R</b>
+  at   41.5
+  on   Street number 83
+  for  0.5
+
+row 85  background (none)
+  go   <b>L</b>
+  at   42.0
+  on   Street number 84
+  for  0.5
+
+row 86  background #CCCCCC
+  go   <b>R</b>
+  at   42.5
+  on   Street number 85
+  for  0.5
+
+row 87  background (none)
+  go   <b>L</b>
+  at   43.0
+  on   Street number 86
+  for  0.5
+
+row 88  background #CCCCCC
+  go   <b>R</b>
+  at   43.5
+  on   Street number 87
+  for  0.5
+
+row 89  background (none)
+  go   <b>L</b>
+  at   44.0
+  on   Street number 88
+  for  0.5
+
+row 90  background #CCCCCC
+  go   <b>R</b>
+  at   44.5
+  on   Street number 89
+  for  0.5
+
+row 91  background (none)
+  go   <b>L</b>
+  at   45.0
+  on   Street number 90
+  for  0.5
+
+row 92  background #CCCCCC
+  go   <b>R</b>
+  at   45.5
+  on   Street number 91
+  for  0.5
+
+row 93  background (none)
+  go   <b>L</b>
+  at   46.0
+  on   Street number 92
+  for  0.5
+
+row 94  background #CCCCCC
+  go   <b>R</b>
+  at   46.5
+  on   Street number 93
+  for  0.5
+
+row 95  background (none)
+  go   <b>L</b>
+  at   47.0
+  on   Street number 94
+  for  0.5
+
+row 96  background #CCCCCC
+  go   <b>R</b>
+  at   47.5
+  on   Street number 95
+  for  0.5
+
+row 97  background (none)
+  go   <b>L</b>
+  at   48.0
+  on   Street number 96
+  for  0.5
+
+row 98  background #CCCCCC
+  go   <b>R</b>
+  at   48.5
+  on   Street number 97
+  for  0.5
+
+row 99  background (none)
+  go   <b>L</b>
+  at   49.0
+  on   Street number 98
+  for  0.5
+
+row 100  background #CCCCCC
+  go   <b>R</b>
+  at   49.5
+  on   Street number 99
+  for  0.5
+
+row 101  background (none)
+  go   <b>L</b>
+  at   50.0
+  on   Street number 100
+  for  0.5
+
+row 102  background #CCCCCC
+  go   <b>R</b>
+  at   50.5
+  on   Street number 101
+  for  0.5
+
+row 103  background (none)
+  go   <b>L</b>
+  at   51.0
+  on   Street number 102
+  for  0.5
+
+row 104  background #CCCCCC
+  go   <b>R</b>
+  at   51.5
+  on   Street number 103
+  for  0.5
+
+row 105  background (none)
+  go   <b>L</b>
+  at   52.0
+  on   Street number 104
+  for  0.5
+
+row 106  background #CCCCCC
+  go   <b>R</b>
+  at   52.5
+  on   Street number 105
+  for  0.5
+
+row 107  background (none)
+  go   <b>L</b>
+  at   53.0
+  on   Street number 106
+  for  0.5
+
+row 108  background #CCCCCC
+  go   <b>R</b>
+  at   53.5
+  on   Street number 107
+  for  0.5
+
+row 109  background (none)
+  go   <b>L</b>
+  at   54.0
+  on   Street number 108
+  for  0.5
+
+row 110  background #CCCCCC
+  go   <b>R</b>
+  at   54.5
+  on   Street number 109
+  for  0.5
+
+row 111  background (none)
+  go   <b>L</b>
+  at   55.0
+  on   Street number 110
+  for  0.5
+
+row 112  background #CCCCCC
+  go   <b>R</b>
+  at   55.5
+  on   Street number 111
+  for  0.5
+
+row 113  background (none)
+  go   <b>L</b>
+  at   56.0
+  on   Street number 112
+  for  0.5
+
+row 114  background #CCCCCC
+  go   <b>R</b>
+  at   56.5
+  on   Street number 113
+  for  0.5
+
+row 115  background (none)
+  go   <b>L</b>
+  at   57.0
+  on   Street number 114
+  for  0.5
+
+row 116  background #CCCCCC
+  go   <b>R</b>
+  at   57.5
+  on   Street number 115
+  for  0.5
+
+row 117  background (none)
+  go   <b>L</b>
+  at   58.0
+  on   Street number 116
+  for  0.5
+
+row 118  background #CCCCCC
+  go   <b>R</b>
+  at   58.5
+  on   Street number 117
+  for  0.5
+
+row 119  background (none)
+  go   <b>L</b>
+  at   59.0
+  on   Street number 118
+  for  0.5
+
+row 120  background #CCCCCC
+  go   <b>R</b>
+  at   59.5
+  on   Street number 119
+  for  0.5

@@ -1,0 +1,951 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>ポケモンマンホール巡り200 (114.2 mi / 8639 ft)</i>
+header.right       size 10  <i>Route #56784512</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  0.0
+
+row 2  background (none)
+  go   <b>L</b>
+  at   0.0
+  on   左折して
+  for  0.6
+
+row 3  background (none)
+  go   <b>Uturn</b>
+  at   0.6
+  on   Uターンして
+  for  0.5
+
+row 4  background (none)
+  go   <b>L</b>
+  at   1.1
+  on   左折して
+  for  0.6
+
+row 5  background (none)
+  go   <b>L</b>
+  at   1.7
+  on   左折して豊間四倉線に入る
+  for  2.9
+
+row 6  background (none)
+  go   <b>L</b>
+  at   4.6
+  on   左折して
+  for  0.3
+
+row 7  background #CCCCCC
+  go   <b>R</b>
+  at   4.9
+  on   右折して
+  for  0.1
+
+row 8  background (none)
+  go   <b>QL</b>
+  at   5.0
+  on   左折して小名浜四倉線に入る
+  for  0.6
+
+row 9  background #CCCCCC
+  go   <b>R</b>
+  at   5.6
+  on   右折して江名常磐線に入る
+  for  6.1
+
+row 10  background #CCCCCC
+  go   <b>R</b>
+  at   11.7
+  on   右折して江名常磐線に入る
+  for  0.4
+
+row 11  background (none)
+  go   <b>L</b>
+  at   12.1
+  on   左折して常磐勿来線に入る
+  for  0.8
+
+row 12  background #CCCCCC
+  go   <b>R</b>
+  at   12.8
+  on   右折して
+  for  1.7
+
+row 13  background (none)
+  go   <b>L</b>
+  at   14.5
+  on   左折していわき石川線に入る
+  for  0.1
+
+row 14  background (none)
+  go   <b>S</b>
+  at   14.6
+  on   進む
+  for  0.7
+
+row 15  background (none)
+  go   <b>L</b>
+  at   15.3
+  on   左折していわき石川線に入る
+  for  18.3
+
+row 16  background #CCCCCC
+  go   <b>R</b>
+  at   33.7
+  on   右折して
+  for  0.0
+
+row 17  background (none)
+  go   <b>QL</b>
+  at   33.7
+  on   左折して
+  for  0.0
+
+row 18  background (none)
+  go   <b>Uturn</b>
+  at   33.7
+  on   Uターンして
+  for  0.0
+
+row 19  background #CCCCCC
+  go   <b>QR</b>
+  at   33.7
+  on   右折して
+  for  0.0
+
+row 20  background #CCCCCC
+  go   <b>QR</b>
+  at   33.7
+  on   右折していわき石川線に入る
+  for  0.0
+
+row 21  background (none)
+  go   <b>S</b>
+  at   33.7
+  on   国道349号まで進む
+  for  0.1
+
+row 22  background #CCCCCC
+  go   <b>QR</b>
+  at   33.8
+  on   右折して
+  for  0.0
+
+row 23  background (none)
+  go   <b>QL</b>
+  at   33.8
+  on   左折して国道349号に入る
+  for  2.0
+
+row 24  background (none)
+  go   <b>L</b>
+  at   35.8
+  on   左折して
+  for  0.0
+
+row 25  background #CCCCCC
+  go   <b>QR</b>
+  at   35.8
+  on   右折して
+  for  0.1
+
+row 26  background (none)
+  go   <b>QL</b>
+  at   35.9
+  on   左折して
+  for  0.0
+
+row 27  background #CCCCCC
+  go   <b>QR</b>
+  at   35.9
+  on   右折して
+  for  1.0
+
+row 28  background (none)
+  go   <b>L</b>
+  at   36.9
+  on   左折して
+  for  0.0
+
+row 29  background (none)
+  go   <b>QL</b>
+  at   36.9
+  on   左折して
+  for  0.0
+
+row 30  background #CCCCCC
+  go   <b>QR</b>
+  at   37.0
+  on   右折して
+  for  0.0
+
+row 31  background (none)
+  go   <b>S</b>
+  at   37.0
+  on   進む
+  for  0.5
+
+row 32  background #CCCCCC
+  go   <b>R</b>
+  at   37.4
+  on   右折して
+  for  0.4
+
+row 33  background (none)
+  go   <b>L</b>
+  at   37.8
+  on   左折して国道349号に入る
+  for  0.1
+
+row 34  background #CCCCCC
+  go   <b>R</b>
+  at   38.0
+  on   右折して明内田中線に入る
+  for  1.7
+
+row 35  background (none)
+  go   <b>L</b>
+  at   39.7
+  on   左折して赤坂西野石川線に入る
+  for  2.2
+
+row 36  background (none)
+  go   <b>S</b>
+  at   41.9
+  on   勿来浅川線まで進む
+  for  0.1
+
+row 37  background (none)
+  go   <b>QL</b>
+  at   41.9
+  on   左折して
+  for  0.3
+
+row 38  background #CCCCCC
+  go   <b>R</b>
+  at   42.3
+  on   右折して
+  for  1.4
+
+row 39  background (none)
+  go   <b>L</b>
+  at   43.6
+  on   左折して
+  for  0.1
+
+row 40  background (none)
+  go   <b>QL</b>
+  at   43.7
+  on   左折して
+  for  0.2
+
+row 41  background #CCCCCC
+  go   <b>R</b>
+  at   43.9
+  on   右折して
+  for  0.2
+
+row 42  background (none)
+  go   <b>L</b>
+  at   44.1
+  on   左折して
+  for  0.1
+
+row 43  background (none)
+  go   <b>L</b>
+  at   44.2
+  on   左折して
+  for  3.1
+
+row 44  background (none)
+  go   <b>L</b>
+  at   47.3
+  on   左側を進んで
+  for  0.3
+
+row 45  background (none)
+  go   <b>L</b>
+  at   47.6
+  on   左折して
+  for  0.2
+
+row 46  background #CCCCCC
+  go   <b>R</b>
+  at   47.8
+  on   右側を進んで
+  for  0.0
+
+row 47  background (none)
+  go   <b>QL</b>
+  at   47.9
+  on   左折して
+  for  0.1
+
+row 48  background (none)
+  go   <b>QL</b>
+  at   47.9
+  on   左折して棚倉街道に入る
+  for  0.1
+
+row 49  background #CCCCCC
+  go   <b>QR</b>
+  at   48.0
+  on   右側を進んで棚倉街道に入る
+  for  0.1
+
+row 50  background #CCCCCC
+  go   <b>R</b>
+  at   48.2
+  on   右折して
+  for  0.1
+
+row 51  background (none)
+  go   <b>Uturn</b>
+  at   48.2
+  on   Uターンして
+  for  0.1
+
+row 52  background (none)
+  go   <b>QL</b>
+  at   48.3
+  on   左折して棚倉街道に入る
+  for  0.2
+
+row 53  background #CCCCCC
+  go   <b>R</b>
+  at   48.5
+  on   右折して
+  for  0.1
+
+row 54  background #CCCCCC
+  go   <b>QR</b>
+  at   48.6
+  on   右折して
+  for  0.3
+
+row 55  background #CCCCCC
+  go   <b>R</b>
+  at   48.8
+  on   右折して
+  for  0.0
+
+row 56  background (none)
+  go   <b>QL</b>
+  at   48.8
+  on   左折して
+  for  0.2
+
+row 57  background (none)
+  go   <b>L</b>
+  at   49.0
+  on   左折して棚倉鮫川線に入る
+  for  0.0
+
+row 58  background #CCCCCC
+  go   <b>QR</b>
+  at   49.1
+  on   右折して磐城棚倉停車場線に入る
+  for  0.1
+
+row 59  background (none)
+  go   <b>QL</b>
+  at   49.1
+  on   左折して
+  for  0.3
+
+row 60  background #CCCCCC
+  go   <b>R</b>
+  at   49.5
+  on   右折して
+  for  0.1
+
+row 61  background (none)
+  go   <b>QL</b>
+  at   49.6
+  on   左側を進んで
+  for  0.2
+
+row 62  background #CCCCCC
+  go   <b>R</b>
+  at   49.7
+  on   右折して
+  for  0.9
+
+row 63  background #CCCCCC
+  go   <b>R</b>
+  at   50.6
+  on   右折して
+  for  0.2
+
+row 64  background #CCCCCC
+  go   <b>R</b>
+  at   50.8
+  on   右折して
+  for  0.2
+
+row 65  background (none)
+  go   <b>L</b>
+  at   51.1
+  on   左折して
+  for  0.1
+
+row 66  background #CCCCCC
+  go   <b>QR</b>
+  at   51.1
+  on   右折して
+  for  0.2
+
+row 67  background #CCCCCC
+  go   <b>R</b>
+  at   51.4
+  on   右折して
+  for  0.8
+
+row 68  background #CCCCCC
+  go   <b>R</b>
+  at   52.2
+  on   右折して
+  for  0.0
+
+row 69  background (none)
+  go   <b>QL</b>
+  at   52.2
+  on   左折して
+  for  0.1
+
+row 70  background #CCCCCC
+  go   <b>R</b>
+  at   52.3
+  on   右折して
+  for  0.1
+
+row 71  background (none)
+  go   <b>QL</b>
+  at   52.4
+  on   左折して石川街道に入る
+  for  0.5
+
+row 72  background (none)
+  go   <b>L</b>
+  at   52.9
+  on   左折して
+  for  0.3
+
+row 73  background #CCCCCC
+  go   <b>R</b>
+  at   53.2
+  on   右折して磐城浅川停車場線に入る
+  for  0.1
+
+row 74  background (none)
+  go   <b>S</b>
+  at   53.3
+  on   進む
+  for  0.0
+
+row 75  background #CCCCCC
+  go   <b>QR</b>
+  at   53.3
+  on   右折して
+  for  0.0
+
+row 76  background (none)
+  go   <b>QL</b>
+  at   53.3
+  on   左折して
+  for  0.4
+
+row 77  background (none)
+  go   <b>L</b>
+  at   53.7
+  on   左折して
+  for  0.3
+
+row 78  background (none)
+  go   <b>L</b>
+  at   54.0
+  on   左折して
+  for  0.0
+
+row 79  background #CCCCCC
+  go   <b>QR</b>
+  at   54.0
+  on   右折して浅川古殿線に入る
+  for  1.6
+
+row 80  background (none)
+  go   <b>L</b>
+  at   55.6
+  on   左側を進んで
+  for  0.2
+
+row 81  background #CCCCCC
+  go   <b>R</b>
+  at   55.9
+  on   右側を進んで
+  for  2.9
+
+row 82  background #CCCCCC
+  go   <b>R</b>
+  at   58.8
+  on   右折して
+  for  0.2
+
+row 83  background (none)
+  go   <b>L</b>
+  at   59.0
+  on   左折して赤坂西野石川線に入る
+  for  0.5
+
+row 84  background (none)
+  go   <b>L</b>
+  at   59.5
+  on   左折して
+  for  0.0
+
+row 85  background #CCCCCC
+  go   <b>QR</b>
+  at   59.5
+  on   右折して
+  for  0.2
+
+row 86  background #CCCCCC
+  go   <b>R</b>
+  at   59.7
+  on   右折して白河石川線に入る
+  for  0.0
+
+row 87  background (none)
+  go   <b>QL</b>
+  at   59.7
+  on   左折して
+  for  2.5
+
+row 88  background #CCCCCC
+  go   <b>R</b>
+  at   62.2
+  on   右折して
+  for  0.3
+
+row 89  background #CCCCCC
+  go   <b>R</b>
+  at   62.4
+  on   右折して古殿須賀川線に入る
+  for  0.0
+
+row 90  background (none)
+  go   <b>QL</b>
+  at   62.4
+  on   左折して飯野三春石川線に入る
+  for  1.2
+
+row 91  background (none)
+  go   <b>L</b>
+  at   63.6
+  on   左折して
+  for  0.1
+
+row 92  background #CCCCCC
+  go   <b>R</b>
+  at   63.7
+  on   右折して
+  for  0.5
+
+row 93  background (none)
+  go   <b>L</b>
+  at   64.3
+  on   左折して飯野三春石川線に入る
+  for  0.5
+
+row 94  background #CCCCCC
+  go   <b>R</b>
+  at   64.8
+  on   右折して矢吹小野線に入る
+  for  2.3
+
+row 95  background (none)
+  go   <b>L</b>
+  at   67.1
+  on   左折して
+  for  0.6
+
+row 96  background #CCCCCC
+  go   <b>R</b>
+  at   67.6
+  on   右折して
+  for  0.4
+
+row 97  background (none)
+  go   <b>L</b>
+  at   68.1
+  on   左折して
+  for  0.5
+
+row 98  background (none)
+  go   <b>L</b>
+  at   68.5
+  on   左折して
+  for  0.2
+
+row 99  background #CCCCCC
+  go   <b>R</b>
+  at   68.7
+  on   右折して
+  for  0.3
+
+row 100  background (none)
+  go   <b>L</b>
+  at   69.0
+  on   左折して矢吹小野線に入る
+  for  0.1
+
+row 101  background #CCCCCC
+  go   <b>R</b>
+  at   69.1
+  on   右折して
+  for  0.8
+
+row 102  background #CCCCCC
+  go   <b>R</b>
+  at   69.9
+  on   右折して矢吹小野線に入る
+  for  0.5
+
+row 103  background (none)
+  go   <b>L</b>
+  at   70.4
+  on   左折して石川広域農道に入る
+  for  1.8
+
+row 104  background (none)
+  go   <b>L</b>
+  at   72.2
+  on   左折して
+  for  0.3
+
+row 105  background (none)
+  go   <b>Uturn</b>
+  at   72.5
+  on   Uターンして
+  for  0.8
+
+row 106  background #CCCCCC
+  go   <b>R</b>
+  at   73.3
+  on   右折して国道49号に入る
+  for  0.1
+
+row 107  background (none)
+  go   <b>QL</b>
+  at   73.3
+  on   左折して
+  for  0.2
+
+row 108  background #CCCCCC
+  go   <b>R</b>
+  at   73.5
+  on   右折して
+  for  0.1
+
+row 109  background (none)
+  go   <b>L</b>
+  at   73.7
+  on   左折して矢吹小野線に入る
+  for  1.5
+
+row 110  background #CCCCCC
+  go   <b>R</b>
+  at   75.2
+  on   右折して
+  for  1.5
+
+row 111  background (none)
+  go   <b>L</b>
+  at   76.7
+  on   左折して平田小野線に入る
+  for  1.1
+
+row 112  background #CCCCCC
+  go   <b>R</b>
+  at   77.8
+  on   右折して矢吹小野線に入る
+  for  0.2
+
+row 113  background #CCCCCC
+  go   <b>R</b>
+  at   78.0
+  on   右折して
+  for  0.5
+
+row 114  background #CCCCCC
+  go   <b>R</b>
+  at   78.5
+  on   右折して国道349号に入る
+  for  0.1
+
+row 115  background (none)
+  go   <b>QL</b>
+  at   78.5
+  on   左折して
+  for  0.2
+
+row 116  background (none)
+  go   <b>L</b>
+  at   78.7
+  on   左側を進んで
+  for  0.1
+
+row 117  background #CCCCCC
+  go   <b>R</b>
+  at   78.9
+  on   右折して
+  for  0.3
+
+row 118  background (none)
+  go   <b>L</b>
+  at   79.2
+  on   左折して
+  for  0.2
+
+row 119  background #CCCCCC
+  go   <b>R</b>
+  at   79.4
+  on   右折して
+  for  0.1
+
+row 120  background #CCCCCC
+  go   <b>QR</b>
+  at   79.4
+  on   右折して
+  for  0.1
+
+row 121  background #CCCCCC
+  go   <b>R</b>
+  at   79.6
+  on   右折して
+  for  0.1
+
+row 122  background (none)
+  go   <b>L</b>
+  at   79.7
+  on   左折して
+  for  0.5
+
+row 123  background #CCCCCC
+  go   <b>R</b>
+  at   80.1
+  on   右折して
+  for  0.1
+
+row 124  background (none)
+  go   <b>QL</b>
+  at   80.2
+  on   左折して
+  for  0.2
+
+row 125  background #CCCCCC
+  go   <b>R</b>
+  at   80.4
+  on   右折して
+  for  0.1
+
+row 126  background (none)
+  go   <b>QL</b>
+  at   80.5
+  on   左折して
+  for  0.9
+
+row 127  background (none)
+  go   <b>L</b>
+  at   81.4
+  on   左折して
+  for  0.3
+
+row 128  background #CCCCCC
+  go   <b>R</b>
+  at   81.7
+  on   右折して鴇子夏井停車場線に入る
+  for  0.0
+
+row 129  background (none)
+  go   <b>QL</b>
+  at   81.7
+  on   左折して
+  for  0.4
+
+row 130  background (none)
+  go   <b>L</b>
+  at   82.1
+  on   左折して
+  for  0.0
+
+row 131  background #CCCCCC
+  go   <b>QR</b>
+  at   82.1
+  on   右折して小野四倉線に入る
+  for  1.9
+
+row 132  background (none)
+  go   <b>L</b>
+  at   84.1
+  on   左折して
+  for  0.1
+
+row 133  background #CCCCCC
+  go   <b>QR</b>
+  at   84.1
+  on   右折して
+  for  0.5
+
+row 134  background (none)
+  go   <b>L</b>
+  at   84.6
+  on   左折して小野四倉線に入る
+  for  2.7
+
+row 135  background #CCCCCC
+  go   <b>R</b>
+  at   87.4
+  on   右折して小野四倉線に入る
+  for  10.6
+
+row 136  background (none)
+  go   <b>S</b>
+  at   98.0
+  on   進む
+  for  0.3
+
+row 137  background (none)
+  go   <b>L</b>
+  at   98.3
+  on   左折して
+  for  0.1
+
+row 138  background #CCCCCC
+  go   <b>QR</b>
+  at   98.4
+  on   右折して
+  for  0.5
+
+row 139  background (none)
+  go   <b>L</b>
+  at   98.8
+  on   左折して
+  for  0.6
+
+row 140  background (none)
+  go   <b>L</b>
+  at   99.4
+  on   左折して
+  for  1.1
+
+row 141  background (none)
+  go   <b>L</b>
+  at   100.5
+  on   左折して広域農道いわき地区に入る
+  for  3.3
+
+row 142  background #CCCCCC
+  go   <b>R</b>
+  at   103.8
+  on   右折して八茎四倉線に入る
+  for  1.5
+
+row 143  background (none)
+  go   <b>L</b>
+  at   105.2
+  on   左折して
+  for  0.1
+
+row 144  background (none)
+  go   <b>QL</b>
+  at   105.3
+  on   左折して小野四倉線に入る
+  for  1.6
+
+row 145  background #CCCCCC
+  go   <b>R</b>
+  at   106.9
+  on   右側を進んで
+  for  0.4
+
+row 146  background (none)
+  go   <b>S</b>
+  at   107.2
+  on   進む
+  for  0.3
+
+row 147  background (none)
+  go   <b>L</b>
+  at   107.6
+  on   左折して陸前浜街道に入る
+  for  0.1
+
+row 148  background #CCCCCC
+  go   <b>QR</b>
+  at   107.7
+  on   右折して小野四倉線に入る
+  for  0.2
+
+row 149  background #CCCCCC
+  go   <b>R</b>
+  at   107.8
+  on   右折して国道6号に入る
+  for  0.4
+
+row 150  background (none)
+  go   <b>L</b>
+  at   108.2
+  on   左折して豊間四倉線に入る
+  for  4.3
+
+row 151  background (none)
+  go   <b>L</b>
+  at   112.5
+  on   左折して
+  for  0.0
+
+row 152  background #CCCCCC
+  go   <b>QR</b>
+  at   112.5
+  on   右折して
+  for  0.1
+
+row 153  background #CCCCCC
+  go   <b>QR</b>
+  at   112.6
+  on   右折して
+  for  1.5
+
+row 154  background #CCCCCC
+  go   <b>R</b>
+  at   114.1
+  on   右折して
+  for  0.0
+
+row 155  background #CCCCCC
+  go
+  at   114.2
+  on   End of route
+  for

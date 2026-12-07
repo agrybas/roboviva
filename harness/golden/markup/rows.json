@@ -1,0 +1,288 @@
+[
+  {
+    "name": "minimal",
+    "ok": true,
+    "result": {
+      "at": "0.0",
+      "background": null,
+      "for": "",
+      "go": "",
+      "on": ""
+    }
+  },
+  {
+    "name": "plain_right",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": "#CCCCCC",
+      "for": "2.0",
+      "go": "<b>R</b>",
+      "on": "Foo St."
+    }
+  },
+  {
+    "name": "with_note",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "2.0",
+      "go": "<b>R</b>",
+      "on": "Foo St.<br/><i>watch for gravel</i>"
+    }
+  },
+  {
+    "name": "note_without_description",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "",
+      "go": "",
+      "on": "Regroup here"
+    }
+  },
+  {
+    "name": "whitespace_only_description",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "",
+      "go": "",
+      "on": "Regroup here"
+    }
+  },
+  {
+    "name": "for_distance_zero",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "",
+      "go": "<b>R</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "for_distance_none",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "",
+      "go": "<b>R</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "for_distance_rounding",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "0.0",
+      "go": "<b>R</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "distance_width",
+    "ok": true,
+    "result": {
+      "at": "123.4",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "yellow_row",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": "#FFFF00",
+      "for": "1.0",
+      "go": "<glyph name=\"danger\"/>",
+      "on": "Gravel section"
+    }
+  },
+  {
+    "name": "gray_row",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": "#CCCCCC",
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "modifier_quick",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>QR</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "modifier_slight",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>BL</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "climb_glyph",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<glyph name=\"mountain\"/><br/><b>1</b>",
+      "on": "Big climb"
+    }
+  },
+  {
+    "name": "summit_glyph",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<glyph name=\"mountain\"/><br/><b>End</b>",
+      "on": "Top"
+    }
+  },
+  {
+    "name": "first_aid_glyph",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<glyph name=\"first-aid\"/>",
+      "on": "Clinic"
+    }
+  },
+  {
+    "name": "escaping_in_description",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "# &amp; $ _ | &lt; ⇒ { } \\cmd %"
+    }
+  },
+  {
+    "name": "emphasis_in_description",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Turn at the <b>big</b> red <i>barn</i>"
+    }
+  },
+  {
+    "name": "emphasis_in_note",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Foo<br/><i><b>Do not</b> miss this</i>"
+    }
+  },
+  {
+    "name": "ampersand_would_break_the_table",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Smith &amp; Wesson Ave"
+    }
+  },
+  {
+    "name": "percent_would_comment_the_row",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "50% grade"
+    }
+  },
+  {
+    "name": "zwsp_in_description",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Richardsville Rd/​Sagamore Rd"
+    }
+  },
+  {
+    "name": "unicode_description",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R</b>",
+      "on": "Rue de l'Église"
+    }
+  },
+  {
+    "name": "custom_instruction",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>U-Turn</b>",
+      "on": "Head back"
+    }
+  },
+  {
+    "name": "custom_instruction_with_specials",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>R&amp;D</b>",
+      "on": "Foo"
+    }
+  },
+  {
+    "name": "unmapped_uturn",
+    "ok": true,
+    "result": {
+      "at": "1.0",
+      "background": null,
+      "for": "1.0",
+      "go": "<b>Uturn</b>",
+      "on": "U-Turn to return"
+    }
+  }
+]

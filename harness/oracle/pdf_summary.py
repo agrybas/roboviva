@@ -11,6 +11,7 @@ them would produce a permanently red suite.
 
     python3 pdf_summary.py <file.pdf>   ->  JSON on stdout
 """
+import io
 import json
 import re
 import sys
@@ -29,7 +30,15 @@ def normalize(text):
 
 
 def summarize(path):
-    reader = PdfReader(path)
+    return _summarize(PdfReader(path))
+
+
+def summarize_bytes(data):
+    """Same as summarize(), from PDF bytes (used by the py3 harness)."""
+    return _summarize(PdfReader(io.BytesIO(data)))
+
+
+def _summarize(reader):
     pages = []
     for page in reader.pages:
         box = page.mediabox

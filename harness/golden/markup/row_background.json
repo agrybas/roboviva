@@ -1,0 +1,17 @@
+[
+  {
+    "name": "none",
+    "ok": true,
+    "result": null
+  },
+  {
+    "name": "gray",
+    "ok": true,
+    "result": "#CCCCCC"
+  },
+  {
+    "name": "yellow",
+    "ok": true,
+    "result": "#FFFF00"
+  }
+]
