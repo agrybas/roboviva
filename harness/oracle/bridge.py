@@ -314,6 +314,10 @@ def op_http(args):
         # so force the production behavior back on. views.purge_cache has an
         # unguarded os.stat that depends on this to become a real 500.
         roboviva.app.config["PROPAGATE_EXCEPTIONS"] = False
+        # Flask then logs each such exception with a full traceback on
+        # stderr. Those 500s are the behaviour being recorded (the response
+        # lands in the golden), so the log is noise that buries real errors.
+        roboviva.app.logger.disabled = True
         if not args.get("real_pdf"):
             roboviva.tex.latex2pdf = pdf
             roboviva.views.roboviva.tex.latex2pdf = pdf
