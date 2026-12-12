@@ -7,22 +7,38 @@ notices if a route is later edited or made private.
 
 The chain under test is the whole product:
 
-    recorded payload -> cue.Route -> LaTeX document -> PDF
+    recorded payload -> cue.Route -> cue sheet -> PDF
 
 This is the "does a real cue sheet still come out identical" tier. If the unit
 tiers are green and this one is red, the rewrite has changed how the parts
-compose rather than how any single part behaves.
+compose rather than how any single part behaves. The cue sheet goldens are
+harness/golden/approval/<route>.txt; the PDF is checked as in
+test_pdf_render.py.
 """
 import json
 import os
 
 import pytest
 
-from conftest import CORPUS, load_golden, load_golden_text
+from conftest import (CORPUS, assert_pdf_matches, assert_sheet_matches,
+                      corpus_names, load_golden, run_ok)
 
 
 def _index():
     return {g["name"]: g for g in load_golden("approval/index.json")}
+
+
+def _sheet(run, name):
+    """Fetch, parse, render and summarise one real route through the SUT.
+
+    Returns {"route", "sheet", "pdf"}: the parsed route dict, the cue sheet,
+    and the PDF summary.
+    """
+    return run_ok(run, "approval/index.json", name)
+
+
+def _rows(run, name):
+    return _sheet(run, name)["sheet"]["table"]["rows"]
 
 
 def _fixture(route_id, slug):
@@ -51,31 +67,29 @@ def test_approval_route_end_to_end(sut, expected):
     assert route["name"] == expected["route_name"]
     assert route["length_mi"] == pytest.approx(expected["length_mi"], rel=1e-9)
 
-    actual_tex = sut.make_latex(route)
-    assert actual_tex == load_golden_text(expected["tex"]), (
-        "LaTeX differs for route %s (%s)" % (expected["route_id"],
-                                             expected["route_name"]))
+    sheet = sut.cue_sheet(route)
+    assert_sheet_matches(sheet, expected["cue_sheet"],
+                         "route %s (%s)" % (expected["route_id"],
+                                            expected["route_name"]))
 
-    assert sut.render_pdf(actual_tex) == expected["pdf"], (
-        "PDF summary differs for route %s" % expected["route_id"])
+    assert_pdf_matches(sut.render_pdf(route), expected["pdf"], sheet,
+                       "route %s" % expected["route_id"])
 
 
-def test_production_routes_render():
+def test_production_routes_render(run):
     """The four NYCC "AC" club routes are the actual workload.
 
     These are what Roboviva exists to produce, and all four render cleanly.
     If any of them ever fails, the rewrite has broken the core use case.
     """
-    idx = _index()
     for name in ("ac1-westwood", "ac2-ridgewood", "wild-things",
                  "ac12-gunks-and-roses"):
-        entry = idx[name]
-        assert entry["ok"], entry
-        assert entry["pdf"]["rendered"] is True, name
-        assert entry["pdf"]["page_count"] >= 1
+        pdf = _sheet(run, name)["pdf"]
+        assert pdf["rendered"] is True, name
+        assert pdf["page_count"] >= 1
 
 
-def test_zero_width_space_routes_render():
+def test_zero_width_space_routes_render(run):
     """Three production routes contain U+200B and all render.
 
     RideWithGPS joins concatenated street names with a zero-width space
@@ -83,65 +97,63 @@ def test_zero_width_space_routes_render():
     reached pdflatex raw and broke the render; latex.py:62 now maps it to
     \\hspace{0pt}. These routes are the regression test for that fix.
     """
-    idx = _index()
     for name in ("ac2-ridgewood", "wild-things"):
-        assert idx[name]["pdf"]["rendered"] is True, name
+        assert _sheet(run, name)["pdf"]["rendered"] is True, name
 
 
-def test_richest_route_covers_the_instruction_variety():
+def test_richest_route_covers_the_instruction_variety(run):
     """Route 55132669 exercises glyphs, colours and unmapped types together.
 
     Summit x3 (mountain glyph), Danger x3 plus Food/Water (coloured rows), and
     three types the mapping does not know -- Climb, Uturn, Valley -- which fall
     through to literal bold text.
     """
-    entry = _index()["ac12-gunks-and-roses"]
-    assert entry["pdf"]["rendered"] is True
-    text = " ".join(p["text"] for p in entry["pdf"]["pages"])
+    pdf = _sheet(run, "ac12-gunks-and-roses")["pdf"]
+    assert pdf["rendered"] is True
+    text = " ".join(p["text"] for p in pdf["pages"])
     for unmapped in ("Uturn", "Climb", "Valley"):
         assert unmapped in text, (
             "%r should appear as literal text in the Go column" % unmapped)
 
 
-def test_lowercase_instruction_types_reach_the_page():
+def test_lowercase_instruction_types_reach_the_page(run):
     """Route 56819245 emits lowercase 'right'/'left' course-point types.
 
     The mapping is case-sensitive, so these are not Instruction.RIGHT. They
     print as the literal words "right" and "left" in the Go column, next to
     proper "R" and "L" rows -- visibly inconsistent on a real cue sheet.
     """
-    entry = _index()["effin-200"]
-    assert entry["pdf"]["rendered"] is True
-    text = " ".join(p["text"] for p in entry["pdf"]["pages"])
+    pdf = _sheet(run, "effin-200")["pdf"]
+    assert pdf["rendered"] is True
+    text = " ".join(p["text"] for p in pdf["pages"])
     assert "right" in text or "left" in text
 
 
-def test_route_with_no_course_points_still_renders():
+def test_route_with_no_course_points_still_renders(run):
     """Route 5011296 has zero course points but 123 miles of track.
 
     The sheet is just the two synthesized sentinels -- useless to ride from,
     but it renders rather than failing, which is the behavior to preserve.
     """
-    entry = _index()["no-course-points"]
-    assert entry["entry_count"] == 2
-    assert entry["pdf"]["rendered"] is True
+    sheet = _sheet(run, "no-course-points")
+    assert len(sheet["route"]["entries"]) == 2
+    assert sheet["pdf"]["rendered"] is True
 
 
-def test_custom_instruction_tags_on_the_original_test_route():
+def test_custom_instruction_tags_on_the_original_test_route(run):
     """Route 6260667 is the only known source of [Custom] and [End] tags.
 
     Seven course points plus two sentinels would be nine entries; the [End] tag
     consumes the synthesized end row via AdjustStartAndEnd, leaving six.
     """
-    entry = _index()["unit-test-route"]
-    assert entry["ok"]
-    assert entry["route_name"] == "Roboviva Unit Test Route"
-    assert entry["pdf"]["rendered"] is True
-    tex = load_golden_text(entry["tex"])
-    assert r"\textbf{Custom}" in tex, "the [Custom] tag reaches the Go column"
+    sheet = _sheet(run, "unit-test-route")
+    assert sheet["route"]["name"] == "Roboviva Unit Test Route"
+    assert sheet["pdf"]["rendered"] is True
+    assert any(r["go"] == "<b>Custom</b>" for r in _rows(run, "unit-test-route")), (
+        "the [Custom] tag reaches the Go column")
 
 
-def test_a_real_public_route_cannot_be_rendered_at_all():
+def test_a_real_public_route_cannot_be_rendered_at_all(run):
     """Route 5334050 is a live, public route that Roboviva cannot produce.
 
     "Around the block... with calculus!" has LaTeX math typed into its cue
@@ -154,20 +166,20 @@ def test_a_real_public_route_cannot_be_rendered_at_all():
     So the injection boundary holds and the completeness of the escape set does
     not. A rider hitting this sees only "Guru Meditation: 0xFF".
     """
-    entry = _index()["calculus-block"]
-    assert entry["ok"], "parsing succeeds; only rendering fails"
-    assert entry["pdf"]["rendered"] is False
+    sheet = _sheet(run, "calculus-block")   # parsing succeeds; only rendering fails
+    assert sheet["pdf"]["rendered"] is False
     assert any("Missing $ inserted" in line
-               for line in entry["pdf"]["error_excerpt"])
+               for line in sheet["pdf"]["error_excerpt"])
 
-    # The author's markup is neutralized rather than executed.
-    tex = load_golden_text(entry["tex"])
-    assert r"\textbackslash sum" in tex
-    assert r"\sum{" not in tex, "the raw command must not survive escaping"
+    # The author's markup is neutralized rather than executed: it reaches the
+    # sheet as literal text, braces and caret included.
+    notes = " ".join(r["on"] for r in sheet["sheet"]["table"]["rows"])
+    assert r"\sum{\vec{F}}" in notes
+    assert "^" in notes, "the caret that kills the legacy render is plain text"
 
 
 @pytest.mark.parametrize("name", ["greek-name", "japanese-name-and-body"])
-def test_non_latin_routes_cannot_be_rendered(name):
+def test_non_latin_routes_cannot_be_rendered(run, name):
     """Two real public routes are unrenderable because of their alphabet.
 
     A Greek brevet and a Japanese 200km both parse perfectly and then fail in
@@ -175,13 +187,12 @@ def test_non_latin_routes_cannot_be_rendered(name):
     limitation of the LaTeX backend, and one of the stronger arguments for the
     rewrite: a Unicode-capable renderer fixes it without any roboviva-side work.
     """
-    entry = _index()[name]
-    assert entry["ok"], "parsing succeeds"
-    assert entry["pdf"]["rendered"] is False
-    assert any("inputenc" in line for line in entry["pdf"]["error_excerpt"])
+    pdf = _sheet(run, name)["pdf"]   # parsing succeeds
+    assert pdf["rendered"] is False
+    assert any("inputenc" in line for line in pdf["error_excerpt"])
 
 
-def test_eight_of_eleven_real_routes_render():
+def test_eight_of_eleven_real_routes_render(run):
     """A blunt summary of where the product actually stands.
 
     Three of eleven real public routes produce no PDF: one from an unescaped
@@ -189,10 +200,11 @@ def test_eight_of_eleven_real_routes_render():
     an intentional divergence worth recording in KNOWN_DIVERGENCES.md rather
     than a broken test.
     """
-    idx = _index()
-    rendered = [n for n, g in idx.items()
-                if g["ok"] and g["pdf"].get("rendered")]
-    failed = sorted(set(idx) - set(rendered))
-    assert len(idx) == 11
+    names = corpus_names("approval/index.json")
+    rendered = [n for n in names
+                if run("approval/index.json", n)["ok"]
+                and run("approval/index.json", n)["result"]["pdf"].get("rendered")]
+    failed = sorted(set(names) - set(rendered))
+    assert len(names) == 11
     assert failed == ["calculus-block", "greek-name",
                       "japanese-name-and-body"], failed

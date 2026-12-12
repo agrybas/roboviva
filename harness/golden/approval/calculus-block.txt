@@ -1,0 +1,75 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>Around the block... with calculus! (0.8 mi / 22 ft)</i>
+header.right       size 10  <i>Route #5334050</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  0.1
+
+row 2  background #CCCCCC
+  go   <b>R</b>
+  at   0.1
+  on   Pineapple St<br/><i>\\[ \\sum{\\vec{F}}= m\\dot{v} \\]</i>
+  for  0.1
+
+row 3  background #CCCCCC
+  go   <b>QR</b>
+  at   0.2
+  on   Henry St Hill #3<br/><i>\\[ \\int_{0}^{\\frac{\\pi} {2}}\\left(\\frac{x}{\\sin x}\\right)^2dx \\]</i>
+  for  0.1
+
+row 4  background #FFFF00
+  go   <b>PIT</b>
+  at   0.3
+  on   \\[ \\Delta V = v_e \\ln \\frac{m_0}{m_1} \\]
+  for  0.1
+
+row 5  background #CCCCCC
+  go   <b>R</b>
+  at   0.4
+  on   Montague St
+  for  0.1
+
+row 6  background #CCCCCC
+  go   <b>QR</b>
+  at   0.5
+  on   Hicks St
+  for  0.2
+
+row 7  background (none)
+  go   <b>L</b>
+  at   0.7
+  on   Clark St
+  for  0.0
+
+row 8  background (none)
+  go   <b>QL</b>
+  at   0.8
+  on   Willow St
+  for  0.1
+
+row 9  background #CCCCCC
+  go
+  at   0.8
+  on   End of route
+  for

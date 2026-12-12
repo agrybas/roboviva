@@ -1,35 +1,14 @@
-"""Parity tests for the pure string functions.
+"""Parity tests for the pure string functions of the RideWithGPS layer.
 
 These are the functions a rewrite is most likely to "clean up" without
-noticing: LaTeX escaping, the markdown-ish emphasis parser, and the ordered
-regex substitutions that normalize RideWithGPS description strings. Every case
-here is pinned to observed legacy output, not to the repo's own (stale) tests.
+noticing: the ordered regex substitutions that normalize RideWithGPS
+description strings, the [tag] extension, and the instruction mapping. Every
+case here is pinned to observed legacy output, not to the repo's own (stale)
+tests. Escaping and emphasis -- the rendering side -- are in test_markup.py.
 """
 import pytest
 
 from conftest import assert_matches, paired
-
-
-@pytest.mark.parametrize("case,expected", paired("strings/escape.json"))
-def test_escape(sut, case, expected):
-    """latex._escape -- LaTeX special-character escaping (latex.py:48-63).
-
-    Also the service's injection boundary: users control descriptions, notes
-    and custom instruction tags via RideWithGPS, and this is the only thing
-    standing between that text and a LaTeX compiler.
-    """
-    assert_matches(lambda: sut.escape(case["text"]), expected, case)
-
-
-@pytest.mark.parametrize("case,expected", paired("strings/format.json"))
-def test_format_markup(sut, case, expected):
-    """latex._format -- *emph* / **strong** (latex.py:65-90).
-
-    Runs AFTER _escape, so it sees text that already contains \\textbackslash
-    and friends. The two-pass regex approach has well-defined but unobvious
-    behavior on unbalanced delimiters, which is exactly what these cases pin.
-    """
-    assert_matches(lambda: sut.format_markup(case["text"]), expected, case)
 
 
 @pytest.mark.parametrize("case,expected",
@@ -80,23 +59,3 @@ def test_color_from_instruction(sut, case, expected):
     """
     assert_matches(lambda: sut.color_from_instruction(case["instruction"]),
                    expected, case)
-
-
-@pytest.mark.parametrize("case,expected",
-                         paired("strings/instruction_to_latex.json"))
-def test_instruction_to_latex(sut, case, expected):
-    """latex._instructionToLatex -- the "Go" column glyph (latex.py:24-46).
-
-    Climb categories and Summit become mountain glyphs, Danger and First Aid
-    become symbols, and everything else -- including arbitrary user-supplied
-    custom instructions -- is escaped and set bold.
-    """
-    assert_matches(
-        lambda: sut.instruction_to_latex(case["instruction"], case["modifier"]),
-        expected, case)
-
-
-@pytest.mark.parametrize("case,expected", paired("strings/entry_color.json"))
-def test_entry_color(sut, case, expected):
-    """latex._entryColor -- cue.Color to a \\rowcolor argument (latex.py:92-102)."""
-    assert_matches(lambda: sut.entry_color(case["color"]), expected, case)

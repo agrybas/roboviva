@@ -1,0 +1,57 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>Roboviva Unit Test Route (0.5 mi / 16 ft)</i>
+header.right       size 10  <i>Route #6260667</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  0.2
+
+row 2  background #CCCCCC
+  go   <b>Custom</b>
+  at   0.2
+  on   A
+  for  0.1
+
+row 3  background #CCCCCC
+  go   <b>QR</b>
+  at   0.3
+  on   B
+  for  0.1
+
+row 4  background #FFFF00
+  go   <b>PIT</b>
+  at   0.4
+  on   CVS on Right<br/><i>Test note</i>
+  for  0.1
+
+row 5  background (none)
+  go   <b>L</b>
+  at   0.5
+  on   C
+  for  0.1
+
+row 6  background #CCCCCC
+  go
+  at   0.5
+  on   Custom end entry
+  for

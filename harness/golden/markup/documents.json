@@ -1,0 +1,100 @@
+[
+  {
+    "file": "markup/documents/minimal.txt",
+    "name": "minimal",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/named_route.txt",
+    "name": "named_route",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/no_elevation.txt",
+    "name": "no_elevation",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/zero_elevation.txt",
+    "name": "zero_elevation",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/elevation_truncated.txt",
+    "name": "elevation_truncated",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/name_with_latex_specials.txt",
+    "name": "name_with_latex_specials",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/name_with_emphasis.txt",
+    "name": "name_with_emphasis",
+    "ok": true
+  },
+  {
+    "error": {
+      "message": "%d format: a number is required, not unicode",
+      "type": "TypeError"
+    },
+    "name": "string_route_id",
+    "ok": false
+  },
+  {
+    "file": "markup/documents/all_instruction_glyphs.txt",
+    "name": "all_instruction_glyphs",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/caret_in_description.txt",
+    "name": "caret_in_description",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/tilde_in_description.txt",
+    "name": "tilde_in_description",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/unescaped_specials_survey.txt",
+    "name": "unescaped_specials_survey",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/all_row_colours.txt",
+    "name": "all_row_colours",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/empty_route.txt",
+    "name": "empty_route",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/multipage.txt",
+    "name": "multipage",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/notes_heavy.txt",
+    "name": "notes_heavy",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/unicode_latin.txt",
+    "name": "unicode_latin",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/unicode_greek_name.txt",
+    "name": "unicode_greek_name",
+    "ok": true
+  },
+  {
+    "file": "markup/documents/unicode_cjk.txt",
+    "name": "unicode_cjk",
+    "ok": true
+  }
+]

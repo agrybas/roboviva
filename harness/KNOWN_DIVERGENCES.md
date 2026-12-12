@@ -60,7 +60,7 @@ defensible; changing one *by accident* is not.
 | Behaviour | Test | Why it is load-bearing |
 |---|---|---|
 | `api_key=None` in the request URL | `test_request_url_carries_literal_api_key_none` | Removing it silently switches RideWithGPS to a response shape the parser cannot read. |
-| `_escape` runs before `_format` | `test_user_text_cannot_inject_latex` | The injection boundary. Reversing it lets riders inject LaTeX. |
+| `_escape` runs before `_format` | `test_user_text_cannot_inject_markup` | The injection boundary. Reversing it lets riders inject LaTeX (legacy) or Paragraph markup (rewrite). |
 | Two-level cache keyed on the upstream ETag | `test_unchanged_etag_skips_rendering_entirely` | Avoids seconds of CPU per request. |
 | Handler redirects rather than returning bytes | `test_route_request_redirects_to_the_pdf` | Gives each sheet a stable shareable URL. |
 
@@ -73,6 +73,33 @@ defensible; changing one *by accident* is not.
 | `Instruction.CROSSES`, `Instruction.CAT_5` | No RideWithGPS input produces either. |
 | `static_beta/` | Referenced by no code. |
 | `tex.escape_latex`, `tex2pdf`, `latex2dvi`, `tex2dvi` | Unused. |
+
+### LaTeX behaviour that ReportLab will not reproduce
+
+Rendering is contracted as the cue sheet in ReportLab terms (see the
+README). These legacy behaviours come from pdflatex rather than from roboviva's
+own logic, so a ReportLab renderer will differ by construction. The first group
+is pinned by PDF-tier tests and needs an explicit decision (most are
+improvements); the second is deliberately outside the contract.
+
+| Behaviour | Test | Note |
+|---|---|---|
+| `~` prints as a non-breaking space | `test_tilde_renders_but_is_silently_wrong` | The cue sheet records `~`; ReportLab will print it. |
+| `^` aborts the render | `test_caret_in_a_description_produces_no_pdf_at_all`, `test_a_real_public_route_cannot_be_rendered_at_all` | Also listed above. ReportLab renders it as text. |
+| Greek/CJK cannot render | `test_non_latin_text_cannot_be_rendered`, `test_non_latin_routes_cannot_be_rendered`, `test_eight_of_eleven_real_routes_render` | Fixed by any Unicode TTF font. |
+| `pdflatex` runs twice per regeneration | `test_regeneration_invokes_pdflatex_twice` (`pdf_render_calls == 2`) | Also listed above. |
+| `make_latex.py` prints LaTeX on stdout | `test_make_latex_*` in `test_cli.py` | The rewrite has no LaTeX to print. Replace the CLI, or retire it. |
+
+Not in the cue sheet contract, and not tested:
+
+- **Typographic ligatures.** TeX turns `--` into an en dash, `'`/`` ` `` into
+  curly quotes and `''` into `”`. The cue sheet keeps the typed characters.
+- **`\emph` inside an italic note renders upright** (LaTeX's emphasis toggle).
+  The cue sheet nests `<i>` in `<i>`, which ReportLab keeps italic.
+- **Glyph sizes and offsets** (`\Large \danger`, `\large \Mountain`,
+  `\raisebox{-0.15em}{\Plus}`), the `\arraystretch` of 1.15, and exact page
+  breaks and page count. These are typesetting details; only "more than one
+  page for a long route" is contracted.
 
 ---
 

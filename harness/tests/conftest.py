@@ -9,12 +9,15 @@ harness/oracle/generate.py. They never recompute an expected value in Python --
 if a golden is missing the test fails rather than inventing one, because a
 harness that can silently manufacture its own expectations proves nothing.
 """
+import copy
 import json
 import os
 
 import pytest
 
+import cuesheet
 from sut import Sut, make_backend
+from tex2markup import TexParseError
 
 HARNESS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                         ".."))
@@ -52,6 +55,161 @@ def sut(request):
     s.close()
 
 
+def _fetch_json(sut, c):
+    return sut.fetch_json(c["route_id"], c.get("etag"), c["script"],
+                          c.get("api_key", "__unset__"))
+
+
+def _http(sut, c):
+    return sut.http(c["steps"], c["script"],
+                    pdf_fails=c.get("pdf_fails", False),
+                    no_cache_dir=c.get("no_cache_dir", False),
+                    real_pdf=c.get("real_pdf", False),
+                    start_time=c.get("start_time"))
+
+
+def _approval(sut, c):
+    """Recorded payload -> Route -> cue sheet -> PDF, as generate_approval."""
+    fetched = _fetch_json(sut, c)
+    if not fetched["ok"]:
+        raise AssertionError("fetch failed: %s" % fetched.get("error"))
+    route = fetched["route"]
+    return {"route": route, "sheet": sut.cue_sheet(route),
+            "pdf": sut.render_pdf(route)}
+
+
+# Keyed by the GOLDEN file a named test used to read. Each entry says which
+# corpus file holds the inputs and how to run one case through the SUT, so
+# run(golden_rel, name) yields the outcome the golden recorded for that case --
+# but produced by the implementation under test. Mirrors oracle/generate.py
+# and oracle/generate_markup.py; keep them in step.
+RUNNERS = {
+    "http/endpoints.json": ("http/endpoints.json", _http),
+    "cli/scripts.json": ("cli/scripts.json",
+                         lambda s, c: s.cli(c["script_name"], c["argv"],
+                                            c["script"])),
+    "rwgps/fetch_json.json": ("rwgps/fetch_json.json", _fetch_json),
+    "rwgps/parse_json.json": ("rwgps/parse_json.json", _fetch_json),
+    "rwgps/fetch_csv.json": ("rwgps/fetch_csv.json",
+                             lambda s, c: s.fetch_csv(c["route_id"],
+                                                      c.get("etag"),
+                                                      c["script"])),
+    "model/adjust_start_end.json": ("model/adjust_start_end.json",
+                                    lambda s, c: s.adjust_start_and_end(
+                                        c["route"])),
+    "markup/rows.json": ("markup/rows.json",
+                         lambda s, c: s.cue_row(c["entry"])),
+    "markup/documents.json": ("markup/documents.json",
+                              lambda s, c: s.cue_sheet(c["route"])),
+    "pdf/documents.json": ("markup/documents.json",
+                           lambda s, c: s.render_pdf(c["route"])),
+    "approval/index.json": ("rwgps/approval.json", _approval),
+}
+
+
+def corpus_names(golden_rel):
+    """Names of every case behind a RUNNERS key, in corpus order."""
+    return [c["name"] for c in load_corpus(RUNNERS[golden_rel][0])]
+
+
+@pytest.fixture(scope="session")
+def run(sut):
+    """Run one corpus case through the SUT and return its outcome.
+
+        run("http/endpoints.json", "cache_empty")
+          -> {"ok": True, "result": ...}  or  {"ok": False, "error": {type, message}}
+
+    The same shape as a golden record, so a named test asserts on what the
+    implementation actually did rather than on the committed file. Every
+    operation is deterministic (frozen clock, scripted network), so outcomes
+    are memoized for the session; callers get a deep copy.
+
+    NotImplementedError is never recorded as an outcome. It propagates, so an
+    unimplemented operation fails the test rather than satisfying one that
+    expects an error.
+    """
+    cache = {}
+    cases = {}
+
+    def _run(golden_rel, name):
+        key = (golden_rel, name)
+        if key not in cache:
+            corpus_rel, call = RUNNERS[golden_rel]
+            if corpus_rel not in cases:
+                cases[corpus_rel] = {c["name"]: c
+                                     for c in load_corpus(corpus_rel)}
+            if name not in cases[corpus_rel]:
+                raise AssertionError("no corpus case %r in %s"
+                                     % (name, corpus_rel))
+            try:
+                cache[key] = {"ok": True,
+                              "result": call(sut, cases[corpus_rel][name])}
+            except (NotImplementedError, TexParseError):
+                # Not behaviours of the SUT: a missing operation, or LaTeX
+                # the translator cannot read (a harness bug).
+                raise
+            except Exception as exc:
+                cache[key] = {"ok": False, "error": {
+                    "type": getattr(exc, "type_name", type(exc).__name__),
+                    "message": getattr(exc, "message", str(exc))}}
+        return copy.deepcopy(cache[key])
+
+    return _run
+
+
+def run_ok(run, golden_rel, name):
+    """run() a case that must succeed, and return its result."""
+    outcome = run(golden_rel, name)
+    assert outcome["ok"], "%s %s failed: %s" % (golden_rel, name,
+                                                outcome.get("error"))
+    return outcome["result"]
+
+
+def assert_sheet_matches(sheet, golden_rel, why=""):
+    """Compare a cue sheet with its text golden, failing with a unified diff."""
+    actual = cuesheet.to_text(sheet)
+    expected = load_golden_text(golden_rel)
+    if actual != expected:
+        pytest.fail("cue sheet differs from harness/golden/%s\n  why: %s\n\n%s"
+                    % (golden_rel, why,
+                       cuesheet.diff(expected, actual, golden_rel, "sut")),
+                    pytrace=False)
+
+
+def assert_pdf_matches(summary, expected, sheet, label):
+    """Check a rendered PDF against the legacy record and its own cue sheet.
+
+    Across implementations only what does not depend on typesetting is
+    compared: whether a PDF was produced at all, and the page size. Within an
+    implementation, every row's visible words (At, On, For) must appear in the
+    PDF's text layer in order, along with the header's -- so a renderer cannot
+    drop or reorder what its own cue sheet says.
+    """
+    assert summary["rendered"] == expected["rendered"], (
+        "%s: rendered=%r, legacy rendered=%r (%s)"
+        % (label, summary["rendered"], expected["rendered"],
+           summary.get("error_excerpt") or expected.get("error_excerpt")))
+    if not summary["rendered"]:
+        return
+    sizes = {(p["width_pt"], p["height_pt"]) for p in summary["pages"]}
+    legacy = {(p["width_pt"], p["height_pt"]) for p in expected["pages"]}
+    assert sizes == legacy, "%s: page sizes %r, legacy %r" % (label, sizes,
+                                                              legacy)
+    text = " ".join(p["text"] for p in summary["pages"])
+    words = []
+    for row in sheet["table"]["rows"]:
+        for cell in ("at", "on", "for"):
+            words += cuesheet.visible_words(row[cell])
+    missing = cuesheet.words_in_order(words, text)
+    assert missing is None, (
+        "%s: row text %r not found (in order) in the PDF text layer"
+        % (label, missing))
+    for side in ("left", "right"):
+        for w in cuesheet.visible_words(sheet["header"][side]):
+            assert cuesheet.words_in_order([w], text) is None, (
+                "%s: header word %r missing from the PDF" % (label, w))
+
+
 def load_corpus(relpath):
     """Load a corpus file, or fail the collection with a useful message."""
     path = os.path.join(CORPUS, relpath)
@@ -74,7 +232,7 @@ def load_golden(relpath):
 
 
 def load_golden_text(relpath):
-    """Load a golden that is a real file (a .tex document) rather than JSON."""
+    """Load a golden that is a real file (a .txt cue sheet) rather than JSON."""
     path = os.path.join(GOLDEN, relpath)
     if not os.path.exists(path):
         raise RuntimeError(

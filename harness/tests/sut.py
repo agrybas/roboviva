@@ -20,20 +20,31 @@ A route is a dict:
 An RWGPS entry is a dict:
     {instruction_str, description_str, absolute_distance,
      prev_absolute_distance, next_absolute_distance, note_str}
+
+Rendering is contracted in ReportLab's terms, not LaTeX's: the legacy service
+renders through pdflatex and the rewrite through ReportLab, so the harness
+compares what both put on the page -- Paragraph markup, row backgrounds, page
+and table geometry. cuesheet.py defines that shape; the legacy backend reaches
+it by translating its LaTeX (tex2markup.py).
 """
 from __future__ import annotations
 
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 from typing import Any
 
 
-REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                     "..", ".."))
+HARNESS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                        ".."))
+REPO = os.path.dirname(HARNESS)
 ORACLE_IMAGE = os.environ.get("ROBOVIVA_ORACLE_IMAGE", "roboviva-oracle:latest")
+
+_ORACLE_ENV = {"PYTHONHASHSEED": "0", "SOURCE_DATE_EPOCH": "0",
+               "FORCE_SOURCE_DATE": "1"}
 
 
 class SutError(Exception):
@@ -51,18 +62,44 @@ class SutError(Exception):
 
 
 class LegacyBackend:
-    """Drives harness/oracle/bridge.py inside the container.
+    """Drives harness/oracle/bridge.py, the Python 2 original.
 
-    One long-lived container per session: starting python2 and importing the
+    One long-lived bridge per session: starting python2 and importing the
     legacy modules costs more than the calls themselves, and the corpus makes
     thousands of calls.
+
+    From the host the bridge runs in the oracle container. Inside the container
+    (ROBOVIVA_ORACLE_LOCAL=1, set by `run.sh generate`) it runs directly, which
+    is how the golden generator reaches the same operations the tests do.
+
+    The rendering operations of the contract (paragraph_markup, cue_row,
+    cue_sheet, ...) have no legacy equivalent: they are composed here from the
+    legacy LaTeX operations plus the LaTeX -> markup translator.
     """
 
     def __init__(self, image: str = ORACLE_IMAGE):
         self.image = image
+        self.local = os.environ.get("ROBOVIVA_ORACLE_LOCAL") == "1"
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
         self._next_id = 0
+
+    def _command(self):
+        bridge = "harness/oracle/bridge.py"
+        if self.local:
+            return ["python2", os.path.join(REPO, bridge)]
+        cmd = ["docker", "run", "--rm", "-i",
+               "--network", "none",          # the bridge must never reach out
+               # SELinux hosts (Fedora/RHEL) deny bind-mount reads without this.
+               # ':z' would work too but relabels the user's working tree.
+               "--security-opt", "label=disable",
+               "--user", "%d:%d" % (os.getuid(), os.getgid()),
+               "-v", "%s:/repo:ro" % REPO,
+               "-w", "/repo",
+               "-e", "HOME=/tmp"]
+        for k, v in _ORACLE_ENV.items():
+            cmd += ["-e", "%s=%s" % (k, v)]
+        return cmd + [self.image, "-c", "exec python2 /repo/%s" % bridge]
 
     def _ensure(self) -> subprocess.Popen:
         if self._proc is not None and self._proc.poll() is None:
@@ -73,27 +110,23 @@ class LegacyBackend:
         # on full runs, because no single test file produced enough output.
         self._stderr = tempfile.TemporaryFile()
         self._proc = subprocess.Popen(
-            ["docker", "run", "--rm", "-i",
-             "--network", "none",          # the bridge must never reach out
-             # SELinux hosts (Fedora/RHEL) deny bind-mount reads without this.
-             # ':z' would work too but relabels the user's working tree.
-             "--security-opt", "label=disable",
-             "--user", "%d:%d" % (os.getuid(), os.getgid()),
-             "-v", "%s:/repo:ro" % REPO,
-             "-w", "/repo",
-             "-e", "HOME=/tmp",
-             "-e", "PYTHONHASHSEED=0",
-             "-e", "SOURCE_DATE_EPOCH=0",
-             "-e", "FORCE_SOURCE_DATE=1",
-             self.image,
-             "-c", "exec python2 /repo/harness/oracle/bridge.py"],
+            self._command(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=self._stderr,
+            cwd=REPO if self.local else None,
+            env=dict(os.environ, **_ORACLE_ENV) if self.local else None,
         )
         return self._proc
 
     def call(self, op: str, **args: Any) -> Any:
+        from legacy_markup import OPS as MARKUP_OPS
+        if op in MARKUP_OPS:
+            return MARKUP_OPS[op](self.bridge, **args)
+        return self.bridge(op, **args)
+
+    def bridge(self, op: str, **args: Any) -> Any:
+        """Call a bridge.py operation directly."""
         with self._lock:
             proc = self._ensure()
             self._next_id += 1
@@ -131,12 +164,49 @@ class LegacyBackend:
         self._proc = None
 
 
+def pdf_summary(pdf_bytes: bytes | None, error: Exception | None = None) -> dict:
+    """Summarize rendered PDF bytes the way the legacy oracle does.
+
+    For the NewBackend shim: render the route with ReportLab, then return
+    pdf_summary(pdf_bytes) -- or pdf_summary(None, error=exc) if rendering
+    raised. Uses harness/oracle/pdf_summary.py, the same extractor the legacy
+    oracle runs.
+    """
+    if error is not None or not pdf_bytes:
+        return {"rendered": False,
+                "error_type": type(error).__name__ if error else "NoOutput",
+                "error_excerpt": [str(error)] if error else []}
+    sys.path.insert(0, os.path.join(HARNESS, "oracle"))
+    try:
+        from pdf_summary import summarize_bytes
+    finally:
+        sys.path.pop(0)
+    summary = summarize_bytes(pdf_bytes)
+    summary.update({"rendered": True, "bytes_present": True,
+                    "header": pdf_bytes[:5].decode("latin-1"),
+                    "trailer": pdf_bytes[-6:].decode("latin-1")})
+    return summary
+
+
 class NewBackend:
     """Dispatches to the rewrite.
 
     Deliberately unimplemented: until the rewrite exists, every parity test
     fails loudly with a message naming the operation that is missing. That is
     the TDD target, and a skipped test would hide it.
+
+    The rendering operations, in ReportLab terms (see cuesheet.py):
+
+        paragraph_markup(text)            -> Paragraph markup for user text
+        instruction_markup(instruction, modifier) -> markup for the Go cell
+        row_background(color)            -> "#RRGGBB" or None
+        cue_row(entry)                    -> {background, go, at, on, for}
+        cue_sheet(route)                  -> the whole sheet as a dict
+        render_pdf(route, save_to=None)   -> pdf_summary(<ReportLab bytes>)
+
+    cue_sheet() should report exactly what the rewrite hands to ReportLab
+    (Table data, TableStyle backgrounds, Paragraph markup), so the parity check
+    covers the real rendering input rather than a parallel description of it.
     """
 
     def call(self, op: str, **args: Any) -> Any:
@@ -172,34 +242,26 @@ class Sut:
     def enums(self) -> dict:
         return self._b.call("enums")
 
-    # -- latex.py ---------------------------------------------------------
-    def escape(self, text: str) -> str:
-        return self._b.call("escape", text=text)
+    # -- rendering, in ReportLab terms (cuesheet.py) -----------------------
+    def paragraph_markup(self, text: str) -> str:
+        """User text (description, note) -> escaped, emphasised markup."""
+        return self._b.call("paragraph_markup", text=text)
 
-    def format_markup(self, text: str) -> str:
-        return self._b.call("format_markup", text=text)
-
-    def instruction_to_latex(self, instruction: str, modifier: str) -> str:
-        return self._b.call("instruction_to_latex",
+    def instruction_markup(self, instruction: str, modifier: str) -> str:
+        return self._b.call("instruction_markup",
                             instruction=instruction, modifier=modifier)
 
-    def make_climb(self, climb_type: str) -> str:
-        return self._b.call("make_climb", climb_type=climb_type)
+    def row_background(self, color: str):
+        return self._b.call("row_background", color=color)
 
-    def entry_color(self, color: str):
-        return self._b.call("entry_color", color=color)
+    def cue_row(self, entry: dict) -> dict:
+        return self._b.call("cue_row", entry=entry)
 
-    def entry_to_latex_row(self, entry: dict) -> str:
-        return self._b.call("entry_to_latex_row", entry=entry)
+    def cue_sheet(self, route: dict) -> dict:
+        return self._b.call("cue_sheet", route=route)
 
-    def make_latex(self, route: dict) -> str:
-        return self._b.call("make_latex", route=route)
-
-    def make_header(self, route: dict) -> str:
-        return self._b.call("make_header", route=route)
-
-    def latex_footer(self) -> str:
-        return self._b.call("latex_footer")
+    def render_pdf(self, route: dict, save_to: str | None = None) -> dict:
+        return self._b.call("render_pdf", route=route, save_to=save_to)
 
     # -- cue.py / cue_utils.py --------------------------------------------
     def color_from_instruction(self, instruction: str) -> str:
@@ -258,20 +320,19 @@ class Sut:
     # -- views.py (whole-app scenarios) -----------------------------------
     def http(self, steps: list, script: list | None = None,
              pdf_fails: bool = False, no_cache_dir: bool = False,
-             real_pdf: bool = False) -> dict:
-        return self._b.call("http", steps=steps, script=script or [],
-                            pdf_fails=pdf_fails, no_cache_dir=no_cache_dir,
-                            real_pdf=real_pdf)
+             real_pdf: bool = False, start_time: float | None = None) -> dict:
+        args = {"steps": steps, "script": script or [],
+                "pdf_fails": pdf_fails, "no_cache_dir": no_cache_dir,
+                "real_pdf": real_pdf}
+        if start_time is not None:   # else the bridge's frozen default applies
+            args["start_time"] = start_time
+        return self._b.call("http", **args)
 
     # -- CLI scripts ------------------------------------------------------
     def cli(self, script_name: str, argv: list,
             script: list | None = None) -> dict:
         return self._b.call("cli", script_name=script_name, argv=argv,
                             script=script or [])
-
-    # -- tex.py -----------------------------------------------------------
-    def render_pdf(self, latex_src: str, save_to: str | None = None) -> dict:
-        return self._b.call("render_pdf", latex=latex_src, save_to=save_to)
 
     def close(self) -> None:
         self._b.close()

@@ -1,0 +1,705 @@
+# Roboviva cue sheet -- parity harness canonical form (cuesheet.py)
+page.size          612 x 792
+page.margins       left 14.4  right 14.4  top 50.4  bottom 18
+page.columns       2
+font               Helvetica 11
+header.left        size 10  <i>AC12 Gunks and Roses 2026 (102.6 mi / 7671 ft)</i>
+header.right       size 10  <i>Route #55132669</i>
+footer.center      size 9  <i>Page {page} of {pages}</i>
+table.align        CENTER
+table.column 1     CENTER  width auto
+table.column 2     LEFT  width 21.6  wrap
+table.column 3     LEFT  width 162  wrap
+table.column 4     LEFT  width auto
+table.grid         0.4 #000000
+table.repeat_rows  1
+
+table.head  background #000000
+  go   <b><font color="#FFFFFF">Go</font></b>
+  at   <b><font color="#FFFFFF">At</font></b>
+  on   <b><font color="#FFFFFF">On</font></b>
+  for  <b><font color="#FFFFFF">For</font></b>
+
+row 1  background #CCCCCC
+  go
+  at   0.0
+  on   Start of route
+  for  0.0
+
+row 2  background #CCCCCC
+  go   <b>R</b>
+  at   0.0
+  on   Main St
+  for  0.1
+
+row 3  background (none)
+  go   <b>L</b>
+  at   0.2
+  on   N Clover St/New York State Bicycle Rte 9
+  for  0.2
+
+row 4  background #CCCCCC
+  go   <b>R</b>
+  at   0.4
+  on   Verazzano Blvd
+  for  0.4
+
+row 5  background #CCCCCC
+  go   <b>R</b>
+  at   0.8
+  on   Parker Ave
+  for  0.3
+
+row 6  background (none)
+  go   <b>L</b>
+  at   1.0
+  on   Turn left
+  for  0.1
+
+row 7  background (none)
+  go   <b>QL</b>
+  at   1.1
+  on   the Walkway Over the Hudson east approach
+  for  0.1
+
+row 8  background #CCCCCC
+  go   <b>BR</b>
+  at   1.2
+  on   Walkway Over the Hudson east approach
+  for  0.2
+
+row 9  background (none)
+  go   <b>BL</b>
+  at   1.3
+  on   Continue on Walkway Over the Hudson
+  for  7.7
+
+row 10  background #CCCCCC
+  go   <b>R</b>
+  at   9.1
+  on   Cross the road TRO the MUP
+  for  1.9
+
+row 11  background #FFFF00
+  go   <glyph name="danger"/>
+  at   11.0
+  on   SLOW DOWN AT THE BRIDGE - Take the sidewalk to cross the river
+  for  0.0
+
+row 12  background #CCCCCC
+  go   <b>QR</b>
+  at   11.0
+  on   Huguenot St
+  for  0.1
+
+row 13  background #CCCCCC
+  go   <b>QR</b>
+  at   11.1
+  on   the cinder path
+  for  0.7
+
+row 14  background (none)
+  go   <b>S</b>
+  at   11.8
+  on   Continue across the roadway onto the cinder path
+  for  1.9
+
+row 15  background (none)
+  go   <b>L</b>
+  at   13.7
+  on   Butterville Rd
+  for  0.9
+
+row 16  background #CCCCCC
+  go   <b>R</b>
+  at   14.5
+  on   NY-299 W
+  for  2.7
+
+row 17  background (none)
+  go   <b>Climb</b>
+  at   17.2
+  on   MINNEWASKA
+  for  0.9
+
+row 18  background #CCCCCC
+  go   <b>R</b>
+  at   18.1
+  on   US-44 E/Main St
+  for  4.6
+
+row 19  background (none)
+  go   <b>L</b>
+  at   22.7
+  on   Awosting Parking Connector
+  for  0.0
+
+row 20  background #CCCCCC
+  go   <b>QR</b>
+  at   22.7
+  on   Hamilton Point Trail
+  for  0.6
+
+row 21  background #FFFF00
+  go   <b>PIT</b>
+  at   23.3
+  on   WATER AT VISITOR CENTER
+  for  0.1
+
+row 22  background #CCCCCC
+  go   <b>QR</b>
+  at   23.4
+  on   the Minnewaska Carriage Road (cinder path) - ride respectfully and watch for hikers
+  for  0.5
+
+row 23  background (none)
+  go   <b>L</b>
+  at   23.9
+  on   Lake Minnewaska Carriage Road (Red)
+  for  0.5
+
+row 24  background (none)
+  go   <b>L</b>
+  at   24.3
+  on   Millbrook Mountain Carriage Road (Photo Op)
+  for  0.2
+
+row 25  background (none)
+  go   <b>L</b>
+  at   24.6
+  on   Millbrook Mountain Carriage Road
+  for  0.5
+
+row 26  background (none)
+  go   <b>Uturn</b>
+  at   25.1
+  on   U-Turn to return from Millbrook Mountain Carriage Road
+  for  0.6
+
+row 27  background #CCCCCC
+  go   <b>R</b>
+  at   25.7
+  on   Millbrook Mountain Carriage Road
+  for  0.2
+
+row 28  background (none)
+  go   <b>L</b>
+  at   26.0
+  on   Turn slight left onto Lake Minnewaska Carriage Road
+  for  0.6
+
+row 29  background #CCCCCC
+  go   <b>BR</b>
+  at   26.6
+  on   Lake Minnewaska Carriage Road
+  for  0.1
+
+row 30  background #CCCCCC
+  go   <b>QR</b>
+  at   26.6
+  on   Turn slight right onto Lake Minnewaska Carriage Road
+  for  0.2
+
+row 31  background (none)
+  go   <b>Valley</b>
+  at   26.9
+  on   Descend the peak - control your speed
+  for  0.6
+
+row 32  background (none)
+  go   <b>L</b>
+  at   27.5
+  on   Rt 44
+  for  0.3
+
+row 33  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   27.8
+  on   FAST DESCENT - TAKE THE LANE
+  for  4.3
+
+row 34  background #FFFF00
+  go   <glyph name="danger"/>
+  at   32.1
+  on   SLOW! TURN AHEAD
+  for  0.3
+
+row 35  background #CCCCCC
+  go   <b>R</b>
+  at   32.4
+  on   Minnewaska Trail
+  for  0.5
+
+row 36  background (none)
+  go   <b>S</b>
+  at   32.9
+  on   42 Nd St
+  for  0.2
+
+row 37  background #FFFF00
+  go   <b>PIT</b>
+  at   33.1
+  on   STEWARTS
+  for  0.2
+
+row 38  background (none)
+  go   <b>L</b>
+  at   33.3
+  on   Maple Ave
+  for  0.2
+
+row 39  background (none)
+  go   <b>S</b>
+  at   33.5
+  on   East St
+  for  0.1
+
+row 40  background (none)
+  go   <b>QL</b>
+  at   33.6
+  on   Berme Rd
+  for  2.6
+
+row 41  background (none)
+  go   <b>L</b>
+  at   36.2
+  on   Granite Rd/Ulster County Rd 27
+  for  1.1
+
+row 42  background #CCCCCC
+  go   <b>R</b>
+  at   37.3
+  on   Towpath Rd
+  for  3.7
+
+row 43  background #CCCCCC
+  go   <b>R</b>
+  at   41.0
+  on   Co Rd 6/Clove Rd/Kyserike Rd
+  for  2.2
+
+row 44  background #CCCCCC
+  go   <b>R</b>
+  at   43.1
+  on   Mohonk Rd
+  for  0.0
+
+row 45  background (none)
+  go   <b>Climb</b>
+  at   43.1
+  on   MOHONK
+  for  1.9
+
+row 46  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   45.0
+  on   FAST DESCENT-USE CAUTION
+  for  3.4
+
+row 47  background #CCCCCC
+  go   <b>BR</b>
+  at   48.4
+  on   Springtown Rd
+  for  0.5
+
+row 48  background (none)
+  go   <b>L</b>
+  at   48.9
+  on   NY-299 E/New Paltz-Minnewaska Rd
+  for  0.1
+
+row 49  background #CCCCCC
+  go   <b>R</b>
+  at   49.1
+  on   Water St
+  for  0.1
+
+row 50  background (none)
+  go   <b>S</b>
+  at   49.2
+  on   Plains Rd
+  for  0.0
+
+row 51  background #CCCCCC
+  go   <b>BR</b>
+  at   49.2
+  on   Plains Rd
+  for  1.6
+
+row 52  background (none)
+  go   <b>S</b>
+  at   50.8
+  on   Wallkill Valley Rail Trail
+  for  1.2
+
+row 53  background #CCCCCC
+  go   <b>R</b>
+  at   52.0
+  on   Old Ford Rd
+  for  2.5
+
+row 54  background (none)
+  go   <b>L</b>
+  at   54.5
+  on   Phillies Bridge Rd
+  for  0.0
+
+row 55  background #CCCCCC
+  go   <b>QR</b>
+  at   54.5
+  on   Dusinberre Rd
+  for  1.2
+
+row 56  background #CCCCCC
+  go   <b>R</b>
+  at   55.7
+  on   Main St
+  for  0.0
+
+row 57  background #FFFF00
+  go   <b>PIT</b>
+  at   55.7
+  on   LUNCH - GARDINER
+  for  0.1
+
+row 58  background #CCCCCC
+  go   <b>QR</b>
+  at   55.8
+  on   Sand Hill Rd
+  for  2.4
+
+row 59  background (none)
+  go   <b>L</b>
+  at   58.2
+  on   Denniston Rd
+  for  1.4
+
+row 60  background #CCCCCC
+  go   <b>R</b>
+  at   59.6
+  on   NY-208 S
+  for  0.2
+
+row 61  background (none)
+  go   <b>L</b>
+  at   59.9
+  on   New Hurley Rd/Sylva-New Hurley Rd
+  for  2.3
+
+row 62  background #CCCCCC
+  go   <b>R</b>
+  at   62.2
+  on   New Hurley Rd
+  for  0.3
+
+row 63  background #CCCCCC
+  go   <b>R</b>
+  at   62.5
+  on   NY-32 S
+  for  1.6
+
+row 64  background (none)
+  go   <b>L</b>
+  at   64.1
+  on   Old Firehouse Rd
+  for  0.0
+
+row 65  background (none)
+  go   <b>QL</b>
+  at   64.1
+  on   County Rd 13
+  for  0.0
+
+row 66  background #CCCCCC
+  go   <b>QR</b>
+  at   64.1
+  on   Huckleberry Turnpike
+  for  3.5
+
+row 67  background #CCCCCC
+  go   <b>R</b>
+  at   67.7
+  on   E Rd
+  for  0.0
+
+row 68  background (none)
+  go   <b>QL</b>
+  at   67.7
+  on   TRO E Rd<br/><i>CAUTION: Blind intersection - regroup on other side</i>
+  for  0.4
+
+row 69  background #CCCCCC
+  go   <b>R</b>
+  at   68.1
+  on   Bingham Rd
+  for  0.3
+
+row 70  background #CCCCCC
+  go   <b>R</b>
+  at   68.4
+  on   Frozen Ridge Rd
+  for  2.9
+
+row 71  background (none)
+  go   <b>L</b>
+  at   71.3
+  on   Fostertown Rd
+  for  1.1
+
+row 72  background (none)
+  go   <b>S</b>
+  at   72.4
+  on   Old Balmville Rd
+  for  0.1
+
+row 73  background (none)
+  go   <b>L</b>
+  at   72.6
+  on   Commonwealth Ave
+  for  0.2
+
+row 74  background (none)
+  go   <b>S</b>
+  at   72.8
+  on   Grand Ave
+  for  0.7
+
+row 75  background #CCCCCC
+  go   <b>R</b>
+  at   73.5
+  on   New York State Bicycle Rte 17
+  for  2.0
+
+row 76  background #CCCCCC
+  go   <b>R</b>
+  at   75.5
+  on   NY-9D S
+  for  0.7
+
+row 77  background (none)
+  go   <b>L</b>
+  at   76.2
+  on   Main St
+  for  0.4
+
+row 78  background #FFFF00
+  go   <b>PIT</b>
+  at   76.6
+  on   REST -- Beacon<br/><i>Before departing, turn on rear lights for tunnel on 9D</i>
+  for  0.0
+
+row 79  background #FFFF00
+  go   <b>PIT</b>
+  at   76.6
+  on   WATER - BEACON
+  for  0.4
+
+row 80  background #CCCCCC
+  go   <b>BR</b>
+  at   77.1
+  on   Churchill St
+  for  0.1
+
+row 81  background #CCCCCC
+  go   <b>R</b>
+  at   77.2
+  on   Spring Valley St
+  for  0.2
+
+row 82  background (none)
+  go   <b>L</b>
+  at   77.4
+  on   Wolcott Ave
+  for  4.1
+
+row 83  background #FFFF00
+  go   <glyph name="danger"/>
+  at   81.5
+  on   Turn on rear lights
+  for  1.6
+
+row 84  background #CCCCCC
+  go   <b>BR</b>
+  at   83.2
+  on   Fair St/River Rd
+  for  0.6
+
+row 85  background (none)
+  go   <b>L</b>
+  at   83.8
+  on   Main St
+  for  0.1
+
+row 86  background #FFFF00
+  go   <b>PIT</b>
+  at   83.8
+  on   LAST CHANCE FOR WATER
+  for  0.2
+
+row 87  background #CCCCCC
+  go   <b>R</b>
+  at   84.0
+  on   NY-9D S/Chestnut St/New York State Bicycle Rte 9
+  for  1.4
+
+row 88  background #CCCCCC
+  go   <b>BR</b>
+  at   85.4
+  on   Indian Brook Rd
+  for  0.5
+
+row 89  background (none)
+  go   <b>Climb</b>
+  at   85.9
+  on   INDIAN BROOK RD
+  for  1.4
+
+row 90  background (none)
+  go   <b>L</b>
+  at   87.3
+  on   U.S. 9 N
+  for  0.1
+
+row 91  background #CCCCCC
+  go   <b>QR</b>
+  at   87.4
+  on   Indian Brook Rd
+  for  0.2
+
+row 92  background (none)
+  go   <b>L</b>
+  at   87.5
+  on   Old Albany Post Rd
+  for  0.0
+
+row 93  background #CCCCCC
+  go   <b>QR</b>
+  at   87.5
+  on   Indian Brook Rd
+  for  2.8
+
+row 94  background #CCCCCC
+  go   <b>R</b>
+  at   90.4
+  on   Dennytown Rd
+  for  0.2
+
+row 95  background (none)
+  go   <glyph name="mountain"/><br/><b>End</b>
+  at   90.6
+  on   DENNYTOWN DESCENT
+  for  1.9
+
+row 96  background (none)
+  go   <b>S</b>
+  at   92.5
+  on   Canopus Hollow Rd
+  for  1.7
+
+row 97  background #CCCCCC
+  go   <b>R</b>
+  at   94.2
+  on   Horton Hollow Rd
+  for  0.9
+
+row 98  background #CCCCCC
+  go   <b>R</b>
+  at   95.0
+  on   Horton Hollow Rd turns slightly right and becomes Sprout Brook Rd
+  for  3.1
+
+row 99  background (none)
+  go   <b>S</b>
+  at   98.1
+  on   Highland Dr
+  for  0.4
+
+row 100  background (none)
+  go   <b>L</b>
+  at   98.5
+  on   TRO Highland Dr
+  for  0.5
+
+row 101  background #CCCCCC
+  go   <b>R</b>
+  at   99.0
+  on   Putnam Rd
+  for  0.0
+
+row 102  background (none)
+  go   <b>QL</b>
+  at   99.0
+  on   Strang Ln
+  for  0.0
+
+row 103  background #CCCCCC
+  go   <b>QR</b>
+  at   99.0
+  on   Sprout Brook Rd
+  for  1.5
+
+row 104  background (none)
+  go   <b>L</b>
+  at   100.5
+  on   Albany Post Rd
+  for  0.3
+
+row 105  background (none)
+  go   <b>S</b>
+  at   100.8
+  on   Highland Ave
+  for  0.9
+
+row 106  background #CCCCCC
+  go   <b>R</b>
+  at   101.6
+  on   N Division St
+  for  0.2
+
+row 107  background #CCCCCC
+  go   <b>R</b>
+  at   101.8
+  on   Main St
+  for  0.1
+
+row 108  background (none)
+  go   <b>L</b>
+  at   101.9
+  on   Nelson Ave
+  for  0.1
+
+row 109  background #CCCCCC
+  go   <b>QR</b>
+  at   102.0
+  on   Central Ave
+  for  0.1
+
+row 110  background #CCCCCC
+  go   <b>BR</b>
+  at   102.0
+  on   TRO Central Ave
+  for  0.3
+
+row 111  background (none)
+  go   <b>L</b>
+  at   102.4
+  on   S Water St
+  for  0.2
+
+row 112  background #CCCCCC
+  go   <b>R</b>
+  at   102.6
+  on   Hudson Ave
+  for  0.0
+
+row 113  background (none)
+  go   <b>QL</b>
+  at   102.6
+  on   Railroad Ave
+  for  0.1
+
+row 114  background #CCCCCC
+  go
+  at   102.6
+  on   End of route
+  for

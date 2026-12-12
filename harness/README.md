@@ -48,7 +48,14 @@ cd harness
 ../harness/.venv/bin/python -m pytest -m live
 ```
 
-**509 tests, ~30 seconds** against the legacy oracle.
+**508 tests, ~30 seconds** against the legacy oracle.
+
+The harness's own LaTeX -> markup translator has separate self-tests, which
+need no container (and are not part of the parity count):
+
+```bash
+.venv/bin/python -m pytest selftest
+```
 
 ## Regenerating goldens
 
@@ -71,10 +78,13 @@ the Python and pdfTeX versions the goldens were made with.
 | `corpus/*.json` | Input cases. Every case carries a `why` explaining what it pins. |
 | `corpus/approval/` | Eleven real RideWithGPS routes, recorded verbatim. |
 | `golden/` | Expected outputs, generated and committed. |
-| `golden/latex/documents/*.tex` | Whole LaTeX documents — the byte-exact contract. |
-| `oracle/` | Everything Python 2. Runs only inside the container. |
+| `golden/markup/documents/*.txt`, `golden/approval/*.txt` | Whole cue sheets in ReportLab terms — the byte-exact rendering contract. |
+| `oracle/` | Runs only inside the container: the Python 2 bridge and `generate.py`, plus `generate_markup.py` (Python 3) for the rendering goldens. |
 | `tests/sut.py` | **The parity contract.** One adapter, two backends. |
+| `tests/cuesheet.py` | The cue sheet: its shape, markup subset, validation and text form. |
+| `tests/tex2markup.py` | Translates the legacy LaTeX into cue sheets. |
 | `tests/conftest.py` | Corpus/golden loading and the `--sut` option. |
+| `selftest/` | Tests of the translator itself, not of any SUT. |
 
 ## Adding a case
 
@@ -91,6 +101,47 @@ the Python and pdfTeX versions the goldens were made with.
 Never write an expected value by hand. The whole point is that goldens are
 observed, not asserted from a reading of the source.
 
+## The rendering contract: ReportLab terms, not LaTeX
+
+The legacy service renders with pdflatex; the rewrite renders with ReportLab.
+Neither can produce the other's source, and two typesetters never produce
+comparable PDFs. So rendering is contracted as the **cue sheet**: the content
+of the page, expressed the way ReportLab expresses it.
+
+| Legacy (LaTeX) | Contract (ReportLab terms) |
+|---|---|
+| `\textbf{x}`, `\emph{x}` / `\textit{x}` | `<b>x</b>`, `<i>x</i>` (Paragraph markup) |
+| ` \newline \textit{note}` | `<br/><i>note</i>` |
+| `\&`, `$<$`, `$\Rightarrow$` | `&amp;`, `&lt;`, `⇒` |
+| `\textbackslash `, `\textunderscore `, `\$`, `\#`, `\%`, `\{`, `\}` | the plain characters |
+| `\hspace{0pt}` | U+200B |
+| `\rowcolor[gray]{0.8}`, `\rowcolor{yellow}` | `"#CCCCCC"`, `"#FFFF00"` (TableStyle `BACKGROUND`) |
+| `\Mountain`, `\danger`, `\Plus` | `<glyph name="mountain\|danger\|first-aid"/>` |
+| preamble, `\twocolumn`, `{\|c\|p{0.30in}\|p{2.25in}\|l\|}` | page size, margins and column widths in points |
+
+`tests/cuesheet.py` documents the full shape. `tests/tex2markup.py` performs the
+translation for the legacy side. It recognizes only the constructs
+`latex.py` emits and raises on anything else, so nothing is ever dropped
+silently. User characters LaTeX would have mangled (`~`, `^`, quotes) pass
+through literally: the cue sheet records what roboviva meant to print, and the
+PDF tier pins what pdflatex actually did with them.
+
+Cue sheet goldens are text, one field per line, so a failure is a readable
+unified diff:
+
+```
+row 2  background #FFFF00
+  go   <glyph name="danger"/>
+  at   1.0
+  on   Gravel section
+  for  1.0
+```
+
+PDFs are compared across implementations only on what typesetting cannot
+change — whether a PDF is produced at all, and page size. Within each
+implementation, every row's words must appear in order in that PDF's text
+layer, checked against its own cue sheet.
+
 ## How the rewrite plugs in
 
 `tests/sut.py` defines every operation the harness exercises, as JSON in and
@@ -100,6 +151,13 @@ whatever — it only has to satisfy `NewBackend.call()`.
 Cue entries cross the boundary as
 `{instruction, description, absolute_distance, note, modifier, for_distance, color}`
 and routes as `{name, id, entries, elevation_gain_ft, length_mi}`.
+
+The rendering operations are `paragraph_markup`, `instruction_markup`,
+`row_background`, `cue_row`, `cue_sheet` and `render_pdf` (see `NewBackend`).
+`cue_sheet()` returns a dict, not text. The harness serializes it, so the
+rewrite never formats a golden file. It should report exactly what it hands to
+ReportLab, which makes the parity check cover the real rendering input.
+`render_pdf()` renders with ReportLab and returns `sut.pdf_summary(pdf_bytes)`.
 
 Until then `NewBackend` raises `NotImplementedError` naming the missing
 operation — deliberately a failure and not a skip, so the work remaining is
@@ -117,10 +175,12 @@ build instead of passing quietly.
 - **Nothing in the test suite touches the network.** Fixtures are recorded
   deliberately by `oracle/record_fixtures.py`, and the container runs with
   `--network none`.
-- **PDFs are compared by summary**, not bytes — `/ID` and `/CreationDate` change
-  every run. The summary is page count, page geometry and the normalized text
-  layer, extracted with the same `pypdf` version on both sides. The `.tex`
-  source is the byte-exact contract.
+- **PDFs are compared by summary**, not bytes. See the rendering contract
+  above. The cue sheet is the byte-exact contract; the legacy LaTeX is no
+  longer stored, because the translator verifies its fixed template verbatim
+  and nothing in it varies except what the cue sheet records.
+- **The HTTP scenarios count renders** as `pdf_render_calls`. Legacy renders
+  twice per regeneration, a pinned quirk.
 - **The clock is frozen** during HTTP scenarios, because `/cache` renders ages
   as text.
 - `corpus/approval/` fixtures have `route.track_points` stripped (93% of the

@@ -3,6 +3,8 @@
 #
 #   run.sh build      build the pinned python2 + TeX Live image
 #   run.sh generate   run the corpus through the legacy code -> harness/golden/
+#                     (generate.py for strings/model/rwgps/http/cli, then
+#                     generate_markup.py for cue sheets and PDF summaries)
 #   run.sh verify     regenerate into a temp dir and diff against the committed
 #                     goldens; non-zero exit means they are not reproducible
 #   run.sh shell      interactive shell in the image, for poking at the legacy code
@@ -36,6 +38,15 @@ docker_run() {
     "$IMAGE" -c "$*"
 }
 
+# Both generators, into one output directory. generate_markup.py drives the
+# bridge as a direct python2 subprocess (ROBOVIVA_ORACLE_LOCAL=1) because it is
+# already inside the container.
+generate_cmd() {
+  local out="$1"
+  echo "python2 /repo/harness/oracle/generate.py $out" \
+       "&& ROBOVIVA_ORACLE_LOCAL=1 python3 /repo/harness/oracle/generate_markup.py $out"
+}
+
 cmd="${1:-}"
 case "$cmd" in
   build)
@@ -43,7 +54,7 @@ case "$cmd" in
     ;;
 
   generate)
-    docker_run rw "python2 /repo/harness/oracle/generate.py /repo/harness/golden"
+    docker_run rw "$(generate_cmd /repo/harness/golden)"
     ;;
 
   verify)
@@ -59,7 +70,7 @@ case "$cmd" in
       -w /repo \
       -e HOME=/tmp \
       -e PYTHONHASHSEED=0 -e SOURCE_DATE_EPOCH=0 -e FORCE_SOURCE_DATE=1 \
-      "$IMAGE" -c "python2 /repo/harness/oracle/generate.py /out"
+      "$IMAGE" -c "$(generate_cmd /out)"
     if diff -ru "$HARNESS/golden" "$tmp"; then
       echo "goldens are reproducible"
     else
@@ -77,7 +88,7 @@ case "$cmd" in
     ;;
 
   *)
-    sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+    sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
     exit 1
     ;;
 esac

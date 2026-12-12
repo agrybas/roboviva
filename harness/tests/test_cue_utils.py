@@ -13,7 +13,7 @@ rewrite fixes them deliberately rather than inheriting them.
 """
 import pytest
 
-from conftest import assert_matches, load_golden, paired
+from conftest import assert_matches, paired
 
 
 @pytest.mark.parametrize("case,expected", paired("model/adjust_start_end.json"))
@@ -23,14 +23,11 @@ def test_adjust_start_and_end(sut, case, expected):
                    expected, case)
 
 
-def _golden(name):
-    for g in load_golden("model/adjust_start_end.json"):
-        if g["name"] == name:
-            return g
-    raise AssertionError("no golden named %r" % name)
+def _outcome(run, name):
+    return run("model/adjust_start_end.json", name)
 
 
-def test_start_tag_on_last_entry_raises_indexerror():
+def test_start_tag_on_last_entry_raises_indexerror(run):
     """A [start] tag on the final entry crashes.
 
     The 'end' branch is guarded by `index != len(entries) - 1`
@@ -43,12 +40,12 @@ def test_start_tag_on_last_entry_raises_indexerror():
     generic handler and renders 0xFA instead. Either way the rider sees a
     failure page for a cue sheet that is merely tagged oddly.
     """
-    g = _golden("start_at_last_index")
+    g = _outcome(run, "start_at_last_index")
     assert not g["ok"], "expected this to raise"
     assert g["error"]["type"] == "IndexError"
 
 
-def test_end_tag_on_last_entry_is_silently_ignored():
+def test_end_tag_on_last_entry_is_silently_ignored(run):
     """A [end] tag on the final entry does nothing at all.
 
     The guard at cue_utils.py:37 skips the branch, so the entry keeps its raw
@@ -56,7 +53,7 @@ def test_end_tag_on_last_entry_is_silently_ignored():
     then flows into the renderer and prints as a literal bold "end" in the Go
     column -- the tag leaks into the output.
     """
-    g = _golden("end_at_last_index")
+    g = _outcome(run, "end_at_last_index")
     assert g["ok"]
     last = g["result"]["entries"][-1]
     assert last["instruction"] == "end", (
@@ -65,14 +62,14 @@ def test_end_tag_on_last_entry_is_silently_ignored():
     assert last["description"] == "foo"
 
 
-def test_two_start_tags_silently_drop_an_entry():
+def test_two_start_tags_silently_drop_an_entry(run):
     """BUG, frozen: a second [start] tag destroys the first one's entry.
 
     Six entries go in and four come out. 'First start' is gone entirely -- not
     relocated, deleted -- because the loop keeps iterating over a list it has
     already shortened. A rider who tags two entries silently loses cues.
     """
-    g = _golden("two_start_tags")
+    g = _outcome(run, "two_start_tags")
     assert g["ok"]
     entries = g["result"]["entries"]
     assert len(entries) == 4, "six entries in, four out"
@@ -81,7 +78,7 @@ def test_two_start_tags_silently_drop_an_entry():
     assert entries[0]["description"] == "Second start"
 
 
-def test_start_tag_on_first_entry_produces_a_negative_distance():
+def test_start_tag_on_first_entry_produces_a_negative_distance(run):
     """BUG, frozen: tagging entry 0 corrupts the final leg length.
 
     With index == 0, `entries[index - 1]` is `entries[-1]` -- the LAST entry --
@@ -91,18 +88,18 @@ def test_start_tag_on_first_entry_produces_a_negative_distance():
     A negative for_distance is falsy-safe by luck (it still formats), so this
     reaches the PDF as a nonsense "For" column value rather than crashing.
     """
-    g = _golden("start_at_index_0")
+    g = _outcome(run, "start_at_index_0")
     assert g["ok"]
     assert g["result"]["entries"][-1]["for_distance"] == -7.0
 
 
-def test_empty_route_is_a_safe_noop():
+def test_empty_route_is_a_safe_noop(run):
     """Zero entries: the loop body never executes.
 
     Reachable in practice -- route 5011296 has no course points at all, though
     the JSON path synthesizes Start/End sentinels before this runs.
     """
-    g = _golden("empty_route")
+    g = _outcome(run, "empty_route")
     assert g["ok"]
     assert g["result"]["entries"] == []
 

@@ -9,23 +9,15 @@ sent. The stub records all of it and the goldens pin it.
 """
 import pytest
 
-from conftest import assert_matches, load_golden, paired
+from conftest import assert_matches, paired, run_ok
 
 
-def _requests(golden_file, name):
-    for g in load_golden(golden_file):
-        if g["name"] == name:
-            assert g["ok"], "op itself failed: %s" % g.get("error")
-            return g["result"]["requests"]
-    raise AssertionError("no golden named %r" % name)
+def _requests(run, golden_file, name):
+    return run_ok(run, golden_file, name)["requests"]
 
 
-def _result(golden_file, name):
-    for g in load_golden(golden_file):
-        if g["name"] == name:
-            assert g["ok"], "op itself failed: %s" % g.get("error")
-            return g["result"]
-    raise AssertionError("no golden named %r" % name)
+def _result(run, golden_file, name):
+    return run_ok(run, golden_file, name)
 
 
 @pytest.mark.parametrize("case,expected", paired("rwgps/fetch_json.json"))
@@ -51,7 +43,7 @@ def test_fetch_csv(sut, case, expected):
         expected, case)
 
 
-def test_request_url_carries_literal_api_key_none():
+def test_request_url_carries_literal_api_key_none(run):
     """The query string must contain `api_key=None`, spelled exactly that way.
 
     ridewithgps.py:89 interpolates the DEFAULT argument (`api_key=None`) into
@@ -61,84 +53,84 @@ def test_request_url_carries_literal_api_key_none():
     api_key parameter is present. Remove it and the response goes flat, and
     ridewithgps.py:122 raises KeyError.
     """
-    url = _requests("rwgps/fetch_json.json", "happy_path")[0]["url"]
+    url = _requests(run, "rwgps/fetch_json.json", "happy_path")[0]["url"]
     assert url == ("http://ridewithgps.com/routes/123.json"
                    "?api_key=None&version=2")
 
 
-def test_omitting_api_key_raises_keyerror():
+def test_omitting_api_key_raises_keyerror(run):
     """The flat response shape is unparseable -- pinned as an executable warning."""
-    r = _result("rwgps/fetch_json.json", "api_key_omitted_breaks_parsing")
+    r = _result(run, "rwgps/fetch_json.json", "api_key_omitted_breaks_parsing")
     assert r["ok"] is False
     assert r["error"]["type"] == "KeyError"
     assert r["error"]["message"] == "'route'"
 
 
-def test_request_uses_plain_http_and_five_second_timeout():
+def test_request_uses_plain_http_and_five_second_timeout(run):
     """Plain http:// with a 5s timeout (ridewithgps.py:89,98).
 
     The scheme matters: the real endpoint 301-redirects http -> https, which
     urllib2 follows transparently on GET, so the ETag comes from the final
     response. A rewrite on a client that does not auto-follow would break.
     """
-    req = _requests("rwgps/fetch_json.json", "happy_path")[0]
+    req = _requests(run, "rwgps/fetch_json.json", "happy_path")[0]
     assert req["url"].startswith("http://"), "not https in the legacy code"
     assert req["timeout"] == 5
 
 
-def test_conditional_get_sends_if_none_match():
+def test_conditional_get_sends_if_none_match(run):
     """A cached etag becomes an If-None-Match header (ridewithgps.py:91-92)."""
-    headers = _requests("rwgps/fetch_json.json",
+    headers = _requests(run, "rwgps/fetch_json.json",
                         "conditional_request_sends_if_none_match")[0]["headers"]
     assert any(k.lower() == "if-none-match" for k in headers), headers
     assert list(headers.values()) == ['W/"cached"']
 
 
-def test_empty_etag_sends_no_conditional_header():
+def test_empty_etag_sends_no_conditional_header(run):
     """`if etag:` is a truthiness test, so '' silently disables the cache.
 
     Not reachable through the web layer today (shelve stores whatever the
     server sent), but a rewrite that normalizes a missing etag to '' instead of
     None would inherit this and quietly re-render every request.
     """
-    headers = _requests("rwgps/fetch_json.json",
+    headers = _requests(run, "rwgps/fetch_json.json",
                         "etag_empty_string_not_sent")[0]["headers"]
     assert not any(k.lower() == "if-none-match" for k in headers), headers
 
 
-def test_304_returns_etag_and_no_route():
+def test_304_returns_etag_and_no_route(run):
     """304 short-circuits with (etag, None) (ridewithgps.py:104-106).
 
     This is the entire value of the cache: no body to parse and, upstream in
     views.handle_request, no pdflatex run.
     """
-    r = _result("rwgps/fetch_json.json", "not_modified_304")
+    r = _result(run, "rwgps/fetch_json.json", "not_modified_304")
     assert r["ok"] is True
     assert r["route"] is None
     assert r["etag"] == 'W/"cached"'
-    assert len(_requests("rwgps/fetch_json.json", "not_modified_304")) == 1
+    assert len(_requests(run, "rwgps/fetch_json.json", "not_modified_304")) == 1
 
 
-def test_retries_exactly_three_times_on_timeout():
+def test_retries_exactly_three_times_on_timeout(run):
     """Max_Attempts is 3 (ridewithgps.py:95-96), then RideWithGpsError."""
     name = "three_timeouts_exhausts_retries"
-    r = _result("rwgps/fetch_json.json", name)
+    r = _result(run, "rwgps/fetch_json.json", name)
     assert r["ok"] is False
     assert r["error"]["type"] == "RideWithGpsError"
     assert r["error"]["message"] == "No data from RideWithGPS after 3 tries"
-    assert len(_requests("rwgps/fetch_json.json", name)) == 3
+    assert len(_requests(run, "rwgps/fetch_json.json", name)) == 3
 
 
-def test_timeout_then_success_recovers():
+def test_timeout_then_success_recovers(run):
     """A single timeout is transparent to the caller."""
-    r = _result("rwgps/fetch_json.json", "one_timeout_then_success")
+    r = _result(run, "rwgps/fetch_json.json", "one_timeout_then_success")
     assert r["ok"] is True
     assert r["route"] is not None
-    assert len(_requests("rwgps/fetch_json.json",
+    assert len(_requests(run, "rwgps/fetch_json.json",
                          "one_timeout_then_success")) == 2
 
 
-def test_http_errors_all_report_unknown_route_id():
+def test_http_errors_all_report_unknown_route_id(run):
     """Every non-304 HTTPError becomes 'Unknown Route ID' (ridewithgps.py:108-109).
 
     So a RideWithGPS outage (500) is shown to the rider as "'123' is not a
@@ -146,25 +138,25 @@ def test_http_errors_all_report_unknown_route_id():
     rewrite. Frozen here because the error page text is user-visible.
     """
     for name in ("not_found_404", "server_error_500_reported_as_bad_route"):
-        r = _result("rwgps/fetch_json.json", name)
+        r = _result(run, "rwgps/fetch_json.json", name)
         assert r["ok"] is False
         assert r["error"]["type"] == "RideWithGpsError"
         assert r["error"]["message"] == "Unknown Route ID: 123"
 
 
-def test_malformed_and_empty_bodies_take_different_paths():
+def test_malformed_and_empty_bodies_take_different_paths(run):
     """An empty body is 'no data'; a malformed one is 'decode error'.
 
     `if not raw_json` (ridewithgps.py:113) catches the empty string before
     json.loads ever runs, so the two failures produce different messages.
     """
-    empty = _result("rwgps/fetch_json.json", "empty_body")
-    malformed = _result("rwgps/fetch_json.json", "malformed_json")
+    empty = _result(run, "rwgps/fetch_json.json", "empty_body")
+    malformed = _result(run, "rwgps/fetch_json.json", "malformed_json")
     assert empty["error"]["message"].startswith("No data from RideWithGPS")
     assert malformed["error"]["message"].startswith("Error decoding JSON")
 
 
-def test_csv_endpoint_returns_html_today():
+def test_csv_endpoint_returns_html_today(run):
     """ridewithgps.com/routes/<id>.csv serves an HTML page now.
 
     Confirmed against the live service with and without api_key, so
@@ -176,13 +168,13 @@ def test_csv_endpoint_returns_html_today():
     lands in the generic handler and shows the rider "Guru Meditation: 0xFA"
     instead of the specific bad-route message.
     """
-    r = _result("rwgps/fetch_csv.json", "html_instead_of_csv")
+    r = _result(run, "rwgps/fetch_csv.json", "html_instead_of_csv")
     assert r["ok"] is False
     assert r["error"]["type"] == "TypeError", (
         "expected the unhelpful float() failure, not a domain error")
 
 
-def test_csv_path_produces_no_name_and_no_elevation():
+def test_csv_path_produces_no_name_and_no_elevation(run):
     """The CSV route is materially poorer than the JSON one.
 
     getETagAndCuesheet_viaCSV builds its Route without route_name or
@@ -190,12 +182,12 @@ def test_csv_path_produces_no_name_and_no_elevation():
     AdjustStartAndEnd. The same route fetched two ways renders two different
     cue sheets -- the CSV one has no title and no climb figure in the header.
     """
-    r = _result("rwgps/fetch_csv.json", "basic")
+    r = _result(run, "rwgps/fetch_csv.json", "basic")
     assert r["route"]["name"] is None
     assert r["route"]["elevation_gain_ft"] is None
 
 
-def test_csv_embedded_newline_is_swallowed_not_split():
+def test_csv_embedded_newline_is_swallowed_not_split(run):
     """Splitting on '\\n' before csv.DictReader mangles multi-line fields.
 
     ridewithgps.py:226 hands DictReader a pre-split list. DictReader still
@@ -203,7 +195,7 @@ def test_csv_embedded_newline_is_swallowed_not_split():
     the newline that separated them is gone, and the two halves are
     concatenated with no space: "Turn right,then immediately left".
     """
-    r = _result("rwgps/fetch_csv.json", "embedded_newline_in_quoted_field")
+    r = _result(run, "rwgps/fetch_csv.json", "embedded_newline_in_quoted_field")
     assert r["ok"] is True, "the row is not torn apart"
     descriptions = [e["description"] for e in r["route"]["entries"]]
     assert "Turn right,then immediately left" in descriptions
