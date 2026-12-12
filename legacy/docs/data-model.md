@@ -1,6 +1,6 @@
 # Data model
 
-Everything in `roboviva/cue.py`. Two storage classes and three enum-like
+Everything in `legacy/roboviva/cue.py`. Two storage classes and three enum-like
 constant groups, with no I/O and no dependencies beyond a three-line enum shim.
 
 ## `cue.Entry` — one row of the sheet

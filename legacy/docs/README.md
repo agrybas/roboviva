@@ -24,9 +24,10 @@ best-looking output.
 
 | Path | What it is | Status |
 |---|---|---|
-| `roboviva/`, `*.py` at the root | The legacy service. **Python 2 only** — it does not parse under Python 3. | Frozen. Do not "fix" things here; changes invalidate the goldens. |
+| `legacy/roboviva/`, `legacy/*.py` | The legacy service. **Python 2 only** — it does not parse under Python 3. | Frozen. Do not "fix" things here; changes invalidate the goldens. |
 | `harness/` | The parity harness: an input corpus, golden outputs recorded from the legacy code, and a Python 3 pytest suite. | Active. This is how the rewrite is proven equivalent. |
-| `docs/` | These documents. | Active. |
+| `legacy/docs/` | These documents: the record of the legacy system. | Kept accurate to the legacy code. |
+| `src/roboviva/` | The Python 3 rewrite. | Active. |
 
 The legacy code cannot run on a modern machine, so the harness runs it inside a
 pinned container (`harness/oracle/`). You do not need Python 2 or a TeX

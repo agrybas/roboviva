@@ -1,7 +1,7 @@
 # HTTP API
 
 Six routes, all registered on the `roboviva` blueprint under the `/roboviva`
-prefix (`roboviva/__init__.py:30-31`), plus static assets.
+prefix (`legacy/roboviva/__init__.py:30-31`), plus static assets.
 
 **The whole service is GET-only, unauthenticated, and has no CSRF protection,
 no rate limiting, and no JSON API.** No route declares `methods=`, so Flask
@@ -24,7 +24,7 @@ gets deployed.
 
 ## `GET /roboviva/`
 
-Serves `roboviva/static/index.html` (`views.py:31-33`). A single text input
+Serves `legacy/roboviva/static/index.html` (`views.py:31-33`). A single text input
 restricted to digits; pressing Enter opens `routes/<value>` in a new tab
 (`static/robo.js:1-5`).
 
@@ -158,7 +158,7 @@ not well defined.
 
 ## Static assets
 
-Served from `roboviva/static/` at **two** URL prefixes — `/roboviva/robo.css`
+Served from `legacy/roboviva/static/` at **two** URL prefixes — `/roboviva/robo.css`
 (blueprint) and `/robo.css` (app). See
 [architecture.md](architecture.md#static-files-are-mounted-twice); the prefixed
 form is the one the HTML's relative links depend on.

@@ -89,7 +89,7 @@ abandoned UI variant; the direction continued on the `python3` branch.
 
 ## The Flask app is built at import time
 
-`roboviva/__init__.py` does its work when the module is first imported, not in
+`legacy/roboviva/__init__.py` does its work when the module is first imported, not in
 a factory function:
 
 ```python
@@ -103,21 +103,21 @@ Two consequences worth knowing:
 
 - **Config must be set before the import.** `shelve.init_app` reads
   `SHELVE_FILENAME` immediately, so changing it afterwards does nothing. The
-  repo's own `roboviva_tests.py:10` sets it after importing and therefore does
+  repo's own `legacy/roboviva_tests.py:10` sets it after importing and therefore does
   not actually isolate its shelve file. The harness works around this by
   purging `sys.modules` and re-importing per scenario
   (`harness/oracle/bridge.py`).
 - **There is no app factory**, so there is no supported way to run two
   configurations in one process.
 
-`roboviva/__init__.py:25-26` also does `reload(sys); sys.setdefaultencoding("utf8")`
+`legacy/roboviva/__init__.py:25-26` also does `reload(sys); sys.setdefaultencoding("utf8")`
 — a process-global Python 2 hack that changes how `str` and `unicode` mix. The
 LaTeX escaping depends on it, so it is not incidental. See
 [design-decisions.md](design-decisions.md#syssetdefaultencodingutf8).
 
 ## Static files are mounted twice
 
-`Flask(__name__, static_url_path='')` serves `roboviva/static/` from the app
+`Flask(__name__, static_url_path='')` serves `legacy/roboviva/static/` from the app
 root, and the blueprint (`views.py:29`) mounts the *same folder* again under
 `/roboviva`. So `robo.css` answers at both `/robo.css` and
 `/roboviva/robo.css`.

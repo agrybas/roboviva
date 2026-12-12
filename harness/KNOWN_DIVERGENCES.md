@@ -4,7 +4,7 @@ Places where the rewrite deliberately behaves differently from the legacy
 service. **Currently empty of accepted divergences** — the rewrite has not
 started. This file is the template and the queue.
 
-`docs/behavior-catalogue.md` records what the legacy system *does*. This file
+`legacy/docs/behavior-catalogue.md` records what the legacy system *does*. This file
 records where we chose to differ, and why.
 
 ## Process

@@ -3,7 +3,7 @@
 An executable definition of what the legacy Python 2 service does, so a rewrite
 can be **proven** equivalent rather than assumed to be.
 
-The legacy code does not run on a modern machine — `roboviva/latex.py` is not
+The legacy code does not run on a modern machine — `legacy/roboviva/latex.py` is not
 even valid Python 3 syntax — so the harness runs it inside a pinned container
 and records what it produces. The Python 3 test suite then asserts the rewrite
 reproduces those recordings.

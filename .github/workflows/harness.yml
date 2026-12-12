@@ -30,7 +30,7 @@ jobs:
       - name: Validate documentation
         # Every file.py:line citation must resolve and every link must work,
         # otherwise the docs rot the moment code moves.
-        run: python3 docs/check_docs.py
+        run: python3 legacy/docs/check_docs.py
 
       - name: Corpus regenerates identically
         # The corpus builders must be deterministic -- goldens are keyed by

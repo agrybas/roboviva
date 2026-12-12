@@ -9,7 +9,7 @@ Every function below has a corresponding entry in
 
 ---
 
-## `roboviva/cue.py`
+## `legacy/roboviva/cue.py`
 
 ```python
 ColorFromInstruction(instruction) -> Color
@@ -30,7 +30,7 @@ Storage only, no behaviour. `Entry.absolute_distance` is coerced with `float()`.
 
 ---
 
-## `roboviva/cue_utils.py`
+## `legacy/roboviva/cue_utils.py`
 
 ```python
 AdjustStartAndEnd(route) -> None      # mutates route.entries in place
@@ -59,7 +59,7 @@ accident:
 
 ---
 
-## `roboviva/ridewithgps.py`
+## `legacy/roboviva/ridewithgps.py`
 
 ```python
 class RideWithGpsError(Exception)
@@ -141,7 +141,7 @@ diagrammed in [cue-pipeline.md](cue-pipeline.md).
 
 ---
 
-## `roboviva/latex.py`
+## `legacy/roboviva/latex.py`
 
 ```python
 makeLatex(route) -> unicode
@@ -189,7 +189,7 @@ falsy and renders as an empty For column.
 
 ---
 
-## `roboviva/tex.py`
+## `legacy/roboviva/tex.py`
 
 Vendored third-party code — `python-tex` 1.8 by Volker Grabsch, **MIT licensed**
 rather than the AGPL that covers the rest of the repo. Upstream declared the
@@ -221,7 +221,7 @@ paths. `views.py` logs it and shows the rider `0xFF`.
 
 ---
 
-## `roboviva/enum.py`
+## `legacy/roboviva/enum.py`
 
 ```python
 Enum(**enums)     # returns type('Enum', (), enums)

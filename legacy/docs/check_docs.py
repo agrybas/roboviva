@@ -9,22 +9,23 @@ Two checks, both cheap enough to run in CI:
 Citations rot the moment code moves, and a doc full of stale line numbers is
 worse than one with none -- it teaches the reader to distrust it.
 
-    python3 docs/check_docs.py
+    python3 legacy/docs/check_docs.py
 """
 import os
 import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.normpath(os.path.join(HERE, ".."))
+LEGACY = os.path.normpath(os.path.join(HERE, ".."))
+REPO = os.path.normpath(os.path.join(LEGACY, ".."))
 
 # "views.py:147-155", "cue.py:53", "harness/oracle/bridge.py"
 CITATION = re.compile(r"\b([\w./-]+\.py):(\d+)(?:-(\d+))?\b")
 LINK = re.compile(r"\[[^\]]*\]\(([^)#][^)]*)\)")
 
-# Cited bare filenames resolve against these, in order.
-SEARCH_DIRS = ["", "roboviva", "harness", "harness/oracle", "harness/tests",
-               "harness/corpus", "docs"]
+# Cited filenames resolve against these (relative to the repo root), in order.
+SEARCH_DIRS = ["", "legacy", "legacy/roboviva", "harness", "harness/oracle",
+               "harness/tests", "harness/corpus", "legacy/docs"]
 
 
 def resolve(path):

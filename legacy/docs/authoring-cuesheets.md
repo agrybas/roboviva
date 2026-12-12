@@ -4,7 +4,7 @@ The rider-facing feature set. Roboviva has no editing UI of its own — every
 feature is expressed by typing something into a RideWithGPS cue entry, because
 RideWithGPS is the only place the data lives.
 
-Most of this is documented in `roboviva/static/tips.html`. One shipped feature
+Most of this is documented in `legacy/roboviva/static/tips.html`. One shipped feature
 is not, and is flagged below.
 
 ## Anatomy of a row

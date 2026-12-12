@@ -6,7 +6,7 @@
       "files_created": [], 
       "returncode": 1, 
       "stderr_tail": [], 
-      "stdout": "Usage: /repo/make_latex.py route_id\n"
+      "stdout": "Usage: /repo/legacy/make_latex.py route_id\n"
     }
   }, 
   {
@@ -16,7 +16,7 @@
       "files_created": [], 
       "returncode": 1, 
       "stderr_tail": [], 
-      "stdout": "Usage: /repo/make_latex.py route_id\n"
+      "stdout": "Usage: /repo/legacy/make_latex.py route_id\n"
     }
   }, 
   {
@@ -48,7 +48,7 @@
       "files_created": [], 
       "returncode": 1, 
       "stderr_tail": [], 
-      "stdout": "Usage: /repo/make_pdf.py route_id\n"
+      "stdout": "Usage: /repo/legacy/make_pdf.py route_id\n"
     }
   }, 
   {

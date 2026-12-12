@@ -284,7 +284,7 @@ without it. The harness reproduces the call for exactly this reason.
 
 ## The repo's own tests are stale
 
-`roboviva/*_tests.py` predate several commits and **fail against current code**.
+`legacy/roboviva/*_tests.py` predate several commits and **fail against current code**.
 Do not treat them as a specification.
 
 | Test | Expects | Code does | Since |
@@ -293,7 +293,7 @@ Do not treat them as a specification.
 | `latex_tests.py:139` | `\textbf{Note:} \emph{…}` | `\newline \textit{…}` | `69ee4d1` |
 | `ridewithgps_tests.py:85` | `quick_threshold_mi` honoured | hard-coded `0.1` | — |
 | `ridewithgps_tests.py` | `route.id` is a `str` | `latex.py:186` needs an `int` | — |
-| `roboviva_tests.py:10` | isolates the shelve file | set after import; has no effect | — |
+| `legacy/roboviva_tests.py:10` | isolates the shelve file | set after import; has no effect | — |
 
 The 25 formatter cases at `latex_tests.py:191-218` are the exception — all still
 accurate, and reused verbatim in the harness corpus.

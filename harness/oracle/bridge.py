@@ -23,12 +23,13 @@ import traceback
 
 # The legacy package uses implicit relative imports ("import cue" from inside
 # roboviva/), so the package directory itself has to be importable -- the same
-# assumption roboviva/*_tests.py make. Repo root comes too, for `import config`
-# and the CLI scripts.
+# assumption legacy/roboviva/*_tests.py make. The legacy root (legacy/) comes
+# too, for `import config` and the CLI scripts.
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.normpath(os.path.join(_HERE, "..", ".."))
-_PKG = os.path.join(_REPO, "roboviva")
-for _p in (_PKG, _REPO):
+_LEGACY = os.path.join(_REPO, "legacy")
+_PKG = os.path.join(_LEGACY, "roboviva")
+for _p in (_PKG, _LEGACY):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -401,10 +402,10 @@ ScriptedNet(_script).__enter__()
 
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(
-            [workdir, _HERE, _PKG, _REPO, env.get("PYTHONPATH", "")])
+            [workdir, _HERE, _PKG, _LEGACY, env.get("PYTHONPATH", "")])
 
         proc = subprocess.Popen(
-            ["python2", os.path.join(_REPO, args["script_name"])]
+            ["python2", os.path.join(_LEGACY, args["script_name"])]
             + [str(a) for a in args.get("argv", [])],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             cwd=workdir, env=env)

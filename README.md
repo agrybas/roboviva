@@ -1,13 +1,16 @@
 roboviva
 ========
 
-Convert RideWithGPS Cue .csv's into a nice PDF
+Better cue sheets for everyone: turn a cycling route into a printable
+turn-by-turn cue sheet.
 
- - 'master' branch is Roboviva 'classic', which uses LaTeX as the rendering backend and is written in python 2.x. This requires the server running roboviva to have pdflatex and the Helvetica font installed, and renders PDFs by converting RWGPS cues into raw LaTeX code which is passed to pdflatex via a subprocess. Ugly, but it produces great output.
+This branch (`next-gen`) is a Python 3 rewrite. The repository is laid out as
+follows:
 
- - 'python3' branch is beta code; in addition to using more modern python 3, it also uses Reportlab as a rendering backend. This is a big deal since Reportlab is native python through and through, making installation and deployment much, much simpler. Basic cuesheet rendering is in place, but some of the more advanced features like inline formatting aren't there yet.
+| Path | What |
+|---|---|
+| `src/roboviva/` | The rewrite (in progress). |
+| `harness/` | The parity harness that proves the rewrite matches the original. Start with [harness/README.md](harness/README.md). |
+| `legacy/` | The original Python 2 + LaTeX service, frozen. [legacy/README.md](legacy/README.md) is its original README, and [legacy/docs/](legacy/docs/README.md) documents how it works. |
 
-
-Current development goal (March 2022) is to flesh out the reportlab-based version and get it into a state where it's trivally deployable as a Flask application by anyone.
-
-
+Licensed under the GNU AGPL v3; see [LICENSE](LICENSE).
