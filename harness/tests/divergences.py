@@ -9,8 +9,12 @@ Add the matching entry to harness/KNOWN_DIVERGENCES.md in the same change.  Node
 
 STRING_ROUTE_ID = "KNOWN_DIVERGENCES.md#a-string-route-id-is-rejected-even-by-the-debug-text"
 
+QUICK_THRESHOLD = "KNOWN_DIVERGENCES.md#quick_threshold_mi-is-honoured"
+
 DIVERGENCES: dict[str, str] = {
     # Model (M1)
     "test_cue_model.py::test_route_repr[string_id]": STRING_ROUTE_ID,
+    # RideWithGPS rules (M3)
+    "test_rwgps_parsing.py::test_quick_modifier_from_proximity": QUICK_THRESHOLD,
     # "<file>::<test>[<param id>]": "KNOWN_DIVERGENCES.md#<anchor>",
 }

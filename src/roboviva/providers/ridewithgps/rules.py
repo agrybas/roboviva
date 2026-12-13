@@ -44,7 +44,6 @@ _CLEAN_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _CUSTOM_TAG = re.compile(r"^\s*\[([^\]]+)\]", _A)
-_QUICK_MI = 0.1  # legacy hard-coded the threshold; the parameter was accepted and ignored
 _SLIGHT = re.compile(r"^(Keep|Bear|Slight) ", _A)  # case sensitive, unlike every cleaning rule
 
 _INSTRUCTIONS: dict[str, Instruction] = {
@@ -113,15 +112,17 @@ def map_instruction(instruction_str: str) -> str:
 def turn_modifier(point: RwgpsPoint, quick_threshold_mi: float = 0.1) -> Modifier:
     """``SLIGHT`` by wording, else ``QUICK`` when close to the previous cue, else ``NONE``.
 
-    Only turns (``L``/``R``) qualify.  A previous distance of exactly 0 is falsy and skips the
-    quick check, as in legacy (a "needs judgement" item).
+    ``quick_threshold_mi`` is honoured (legacy accepted and ignored it, hard-coding 0.1; see
+    KNOWN_DIVERGENCES.md).  Only turns (``L``/``R``) qualify.
+    A previous distance of exactly 0 is falsy and skips the quick check, as in legacy (a "needs
+    judgement" item).
     """
     if map_instruction(point.instruction_str) in (Instruction.LEFT, Instruction.RIGHT):
         if _SLIGHT.match(point.description_str):
             return Modifier.SLIGHT
         if point.prev_absolute_distance:
             gap = point.absolute_distance - point.prev_absolute_distance
-            if gap < _QUICK_MI:
+            if gap < quick_threshold_mi:
                 return Modifier.QUICK
     return Modifier.NONE
 

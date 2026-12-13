@@ -142,6 +142,14 @@ def test_quick_gap_of_exactly_the_threshold_is_not_quick() -> None:
     assert turn_modifier(_point(at=1.5, prev=1.0), 0.5) is Modifier.NONE
 
 
+def test_quick_threshold_is_honoured() -> None:
+    point = _point(at=1.3, prev=1.0)
+    assert turn_modifier(point) is Modifier.NONE
+    assert turn_modifier(point, 0.5) is Modifier.QUICK
+    assert turn_modifier(point, quick_threshold_mi=0.2) is Modifier.NONE
+    assert turn_modifier(_point(at=1.05, prev=1.0), 0.01) is Modifier.NONE
+
+
 def test_zero_previous_distance_skips_the_quick_check() -> None:
     assert turn_modifier(_point(at=0.01, prev=0.0)) is Modifier.NONE
     assert turn_modifier(_point(at=0.01, prev=None)) is Modifier.NONE
