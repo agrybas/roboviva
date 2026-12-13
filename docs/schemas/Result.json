@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "Artifact": {
+      "additionalProperties": false,
+      "description": "Where the rendered bytes live in the BlobStore.",
+      "properties": {
+        "content_type": {
+          "title": "Content Type",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Size"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Url"
+        }
+      },
+      "required": [
+        "key",
+        "content_type",
+        "size",
+        "url"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "Outcome": {
+      "description": "What ``generate`` did.",
+      "enum": [
+        "rendered",
+        "unchanged"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "A route identified by a provider.",
+      "properties": {
+        "display": {
+          "title": "Display",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "key",
+        "display"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "TemplateRef": {
+      "additionalProperties": false,
+      "description": "The template that produced an artifact.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "TemplateRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A successful ``generate``; failures are always errors.",
+  "properties": {
+    "artifact": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Artifact"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "content_type": {
+      "title": "Content Type",
+      "type": "string"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "outcome": {
+      "$ref": "#/$defs/Outcome"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceRef"
+    },
+    "template": {
+      "$ref": "#/$defs/TemplateRef"
+    },
+    "validator": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Validator"
+    }
+  },
+  "required": [
+    "source",
+    "outcome",
+    "template",
+    "content_type",
+    "filename",
+    "artifact",
+    "validator"
+  ],
+  "title": "Result",
+  "type": "object"
+}

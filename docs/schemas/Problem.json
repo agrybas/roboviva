@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "description": "A ``application/problem+json`` body.\n\nFields are declared in alphabetical order so that ``model_dump_json()`` equals\n``json.dumps(..., sort_keys=True, separators=(\",\", \":\"))`` for ASCII content.",
+  "properties": {
+    "code": {
+      "title": "Code",
+      "type": "string"
+    },
+    "detail": {
+      "title": "Detail",
+      "type": "string"
+    },
+    "retryable": {
+      "default": false,
+      "title": "Retryable",
+      "type": "boolean"
+    },
+    "status": {
+      "title": "Status",
+      "type": "integer"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "type": {
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "detail",
+    "status",
+    "title",
+    "type"
+  ],
+  "title": "Problem",
+  "type": "object"
+}

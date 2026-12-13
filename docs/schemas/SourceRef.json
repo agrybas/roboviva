@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "description": "A route identified by a provider.",
+  "properties": {
+    "display": {
+      "title": "Display",
+      "type": "string"
+    },
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    }
+  },
+  "required": [
+    "provider",
+    "key",
+    "display"
+  ],
+  "title": "SourceRef",
+  "type": "object"
+}

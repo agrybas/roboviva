@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "description": "The template that produced an artifact.",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "version"
+  ],
+  "title": "TemplateRef",
+  "type": "object"
+}

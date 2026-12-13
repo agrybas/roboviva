@@ -1,0 +1,23 @@
+{
+  "additionalProperties": false,
+  "description": "The medium-independent intermediate a renderer consumes.",
+  "properties": {
+    "rows": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rows",
+      "type": "array"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "rows"
+  ],
+  "title": "CueSheet",
+  "type": "object"
+}

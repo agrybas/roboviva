@@ -1,0 +1,435 @@
+{
+  "$defs": {
+    "ColorScheme": {
+      "additionalProperties": false,
+      "description": "Head, grid and row colours, with an optional printer-friendly palette.",
+      "properties": {
+        "gray_row": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Gray Row",
+          "type": "string"
+        },
+        "grid": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Grid",
+          "type": "string"
+        },
+        "head_background": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Head Background",
+          "type": "string"
+        },
+        "head_text": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Head Text",
+          "type": "string"
+        },
+        "printer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PrinterPalette"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "yellow_row": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Yellow Row",
+          "type": "string"
+        }
+      },
+      "required": [
+        "head_background",
+        "head_text",
+        "grid",
+        "gray_row",
+        "yellow_row"
+      ],
+      "title": "ColorScheme",
+      "type": "object"
+    },
+    "ColumnLayout": {
+      "additionalProperties": false,
+      "description": "One table column; ``width`` None means auto.",
+      "properties": {
+        "align": {
+          "enum": [
+            "LEFT",
+            "CENTER",
+            "RIGHT"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Width"
+        },
+        "wrap": {
+          "title": "Wrap",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "align",
+        "width",
+        "wrap"
+      ],
+      "title": "ColumnLayout",
+      "type": "object"
+    },
+    "Density": {
+      "additionalProperties": false,
+      "description": "How much information a row carries.",
+      "properties": {
+        "level": {
+          "enum": [
+            "compact",
+            "normal",
+            "relaxed"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "row_padding": {
+          "minimum": 0,
+          "title": "Row Padding",
+          "type": "number"
+        },
+        "show_elevation": {
+          "default": true,
+          "title": "Show Elevation",
+          "type": "boolean"
+        },
+        "show_notes": {
+          "default": true,
+          "title": "Show Notes",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level",
+        "row_padding"
+      ],
+      "title": "Density",
+      "type": "object"
+    },
+    "Labels": {
+      "additionalProperties": false,
+      "description": "The wording of a sheet.",
+      "properties": {
+        "climb_unit": {
+          "title": "Climb Unit",
+          "type": "string"
+        },
+        "column_heads": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Column Heads",
+          "type": "array"
+        },
+        "distance_unit": {
+          "title": "Distance Unit",
+          "type": "string"
+        },
+        "footer": {
+          "title": "Footer",
+          "type": "string"
+        },
+        "route_number": {
+          "title": "Route Number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column_heads",
+        "footer",
+        "route_number",
+        "distance_unit",
+        "climb_unit"
+      ],
+      "title": "Labels",
+      "type": "object"
+    },
+    "Margins": {
+      "additionalProperties": false,
+      "description": "Page margins in points.",
+      "properties": {
+        "bottom": {
+          "minimum": 0,
+          "title": "Bottom",
+          "type": "number"
+        },
+        "left": {
+          "minimum": 0,
+          "title": "Left",
+          "type": "number"
+        },
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "number"
+        },
+        "top": {
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ],
+      "title": "Margins",
+      "type": "object"
+    },
+    "PageLayout": {
+      "additionalProperties": false,
+      "description": "Page size, margins, columns and table geometry.",
+      "properties": {
+        "column_gap": {
+          "minimum": 0,
+          "title": "Column Gap",
+          "type": "number"
+        },
+        "columns": {
+          "minimum": 1,
+          "title": "Columns",
+          "type": "integer"
+        },
+        "grid_width": {
+          "minimum": 0,
+          "title": "Grid Width",
+          "type": "number"
+        },
+        "margins": {
+          "$ref": "#/$defs/Margins"
+        },
+        "printer_friendly": {
+          "title": "Printer Friendly",
+          "type": "boolean"
+        },
+        "repeat_rows": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Repeat Rows",
+          "type": "integer"
+        },
+        "size": {
+          "enum": [
+            "letter",
+            "a4"
+          ],
+          "title": "Size",
+          "type": "string"
+        },
+        "table_align": {
+          "enum": [
+            "LEFT",
+            "CENTER",
+            "RIGHT"
+          ],
+          "title": "Table Align",
+          "type": "string"
+        },
+        "table_columns": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/ColumnLayout"
+            },
+            {
+              "$ref": "#/$defs/ColumnLayout"
+            },
+            {
+              "$ref": "#/$defs/ColumnLayout"
+            },
+            {
+              "$ref": "#/$defs/ColumnLayout"
+            }
+          ],
+          "title": "Table Columns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "margins",
+        "columns",
+        "column_gap",
+        "printer_friendly",
+        "table_align",
+        "table_columns",
+        "grid_width"
+      ],
+      "title": "PageLayout",
+      "type": "object"
+    },
+    "PrinterPalette": {
+      "additionalProperties": false,
+      "description": "Used instead of ``ColorScheme``'s fields when ``layout.printer_friendly`` is true.",
+      "properties": {
+        "gray_row": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Gray Row",
+          "type": "string"
+        },
+        "grid": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Grid",
+          "type": "string"
+        },
+        "head_background": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Head Background",
+          "type": "string"
+        },
+        "head_text": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Head Text",
+          "type": "string"
+        },
+        "yellow_row": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Yellow Row",
+          "type": "string"
+        }
+      },
+      "required": [
+        "head_background",
+        "head_text",
+        "gray_row",
+        "yellow_row",
+        "grid"
+      ],
+      "title": "PrinterPalette",
+      "type": "object"
+    },
+    "Typography": {
+      "additionalProperties": false,
+      "description": "Font and sizes.",
+      "properties": {
+        "body_size": {
+          "exclusiveMinimum": 0,
+          "title": "Body Size",
+          "type": "number"
+        },
+        "family": {
+          "title": "Family",
+          "type": "string"
+        },
+        "footer_italic": {
+          "default": true,
+          "title": "Footer Italic",
+          "type": "boolean"
+        },
+        "footer_size": {
+          "exclusiveMinimum": 0,
+          "title": "Footer Size",
+          "type": "number"
+        },
+        "header_italic": {
+          "default": true,
+          "title": "Header Italic",
+          "type": "boolean"
+        },
+        "header_size": {
+          "exclusiveMinimum": 0,
+          "title": "Header Size",
+          "type": "number"
+        },
+        "symbol_scale": {
+          "default": 1.25,
+          "exclusiveMinimum": 0,
+          "title": "Symbol Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "family",
+        "body_size",
+        "header_size",
+        "footer_size"
+      ],
+      "title": "Typography",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "How a cue sheet is laid out and presented, and which medium it targets.",
+  "properties": {
+    "colors": {
+      "$ref": "#/$defs/ColorScheme"
+    },
+    "density": {
+      "$ref": "#/$defs/Density"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "labels": {
+      "$ref": "#/$defs/Labels"
+    },
+    "layout": {
+      "$ref": "#/$defs/PageLayout"
+    },
+    "medium": {
+      "title": "Medium",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "typography": {
+      "$ref": "#/$defs/Typography"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "title",
+    "medium",
+    "typography",
+    "colors",
+    "layout",
+    "density",
+    "labels"
+  ],
+  "title": "Template",
+  "type": "object"
+}

@@ -1,0 +1,40 @@
+{
+  "$defs": {
+    "Delivery": {
+      "description": "How the artifact is handed back.",
+      "enum": [
+        "bytes",
+        "reference"
+      ],
+      "title": "Delivery",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What to generate. ``template`` is a library-level field: transports do not accept it.",
+  "properties": {
+    "delivery": {
+      "$ref": "#/$defs/Delivery",
+      "default": "bytes"
+    },
+    "format": {
+      "default": "pdf",
+      "title": "Format",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "template": {
+      "default": "classic",
+      "title": "Template",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source"
+  ],
+  "title": "Request",
+  "type": "object"
+}

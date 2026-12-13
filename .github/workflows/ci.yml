@@ -1,7 +1,7 @@
 # Core CI (architecture/07-build-ci-and-security.md section 2.3).  M0 carries the core jobs only:
-#   changes, lint, types, workflows-lint, repo-checks, layers, unit, build, harness-new,
+#   changes, lint, types, workflows-lint, repo-checks, layers, schemas (M2), unit, build, harness-new,
 #   harness-legacy, docs, ci-pass.
-# Not yet here (later milestones / other tracks): schemas, supply-chain, cli-install-smoke, image,
+# Not yet here (later milestones / other tracks): supply-chain, cli-install-smoke, image,
 # lambda-zip, sam-lint.  harness.yml stays until oracle-image.yml lands (harness-legacy then
 # pulls the image instead of building it).
 #
@@ -176,6 +176,24 @@ jobs:
       - run: uv sync --locked
       - run: uv run lint-imports --no-cache
       - run: uv run pytest tests/packaging -q
+
+  schemas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: docs/schemas regenerate without a diff
+        run: |
+          uv run python tools/gen_schemas.py
+          git diff --exit-code docs/schemas
+          uv run python tools/gen_schemas.py --check
 
   unit:
     runs-on: ${{ matrix.os }}
@@ -376,7 +394,7 @@ jobs:
 
   ci-pass:
     if: always()
-    needs: [changes, lint, types, workflows-lint, repo-checks, layers, unit, build, harness-new, harness-legacy, docs]
+    needs: [changes, lint, types, workflows-lint, repo-checks, layers, schemas, unit, build, harness-new, harness-legacy, docs]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

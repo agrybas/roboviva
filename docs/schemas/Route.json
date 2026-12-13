@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "Color": {
+      "description": "Row colour by name; the mapping to a background is the renderer's business.",
+      "enum": [
+        "None",
+        "Gray",
+        "Yellow"
+      ],
+      "title": "Color",
+      "type": "string"
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "description": "A cue: what to do (``instruction``), where (``absolute_distance``) and for how long.",
+      "properties": {
+        "absolute_distance": {
+          "title": "Absolute Distance",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "None"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "for_distance": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "For Distance"
+        },
+        "instruction": {
+          "title": "Instruction",
+          "type": "string"
+        },
+        "modifier": {
+          "$ref": "#/$defs/Modifier",
+          "default": ""
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instruction",
+        "description",
+        "absolute_distance"
+      ],
+      "title": "Entry",
+      "type": "object"
+    },
+    "Modifier": {
+      "description": "Prefix of the instruction: slight (``B``) or quick (``Q``).",
+      "enum": [
+        "",
+        "B",
+        "Q"
+      ],
+      "title": "Modifier",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A list of entries with a name, an id and the totals; every field is keyword-only.",
+  "properties": {
+    "elevation_gain_ft": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Elevation Gain Ft"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "title": "Entries",
+      "type": "array"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Id"
+    },
+    "length_mi": {
+      "title": "Length Mi",
+      "type": "number"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    }
+  },
+  "required": [
+    "entries",
+    "length_mi",
+    "id"
+  ],
+  "title": "Route",
+  "type": "object"
+}

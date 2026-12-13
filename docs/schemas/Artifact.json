@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "description": "Where the rendered bytes live in the BlobStore.",
+  "properties": {
+    "content_type": {
+      "title": "Content Type",
+      "type": "string"
+    },
+    "key": {
+      "title": "Key",
+      "type": "string"
+    },
+    "size": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Size"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Url"
+    }
+  },
+  "required": [
+    "key",
+    "content_type",
+    "size",
+    "url"
+  ],
+  "title": "Artifact",
+  "type": "object"
+}
