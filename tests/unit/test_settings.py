@@ -146,3 +146,53 @@ def test_the_env_hook_matches_the_locked_pydantic_settings() -> None:
     assert callable(EnvSettingsSource._load_env_vars)
     sources = Settings.settings_customise_sources(Settings, *([None] * 4))  # type: ignore[arg-type]
     assert len(sources) == 2
+
+
+class _Required(SettingsBase):
+    admin_token: SecretStr | None = Field(None, description="text")
+    aws_bucket: str = Field(description="a bucket name")
+    cors_origins: list[str] = Field(default_factory=list, description="a JSON list of origins")
+    retries: int | None = Field(None, description="a whole number")
+
+
+def test_a_missing_field_never_echoes_other_values() -> None:
+    env = {"ROBOVIVA_ADMIN_TOKEN": "s3cr3t-token", "ROBOVIVA_HTTP_TIMEOUT": "fast-secret"}
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(env, Settings, _Required)
+    for text in (caught.value.message, repr(caught.value), str(caught.value.problems)):
+        assert "s3cr3t-token" not in text
+    assert "ROBOVIVA_AWS_BUCKET must be set (a bucket name)" in caught.value.message
+    assert "ROBOVIVA_HTTP_TIMEOUT must be a number of seconds, got 'fast-secret'" in (
+        caught.value.message
+    )
+
+
+def test_no_secret_value_appears_in_any_error() -> None:
+    env = {
+        "ROBOVIVA_ADMIN_TOKEN": "s3cr3t-token",
+        "ROBOVIVA_RWGPS_API_KEY": "key-secret",
+        "ROBOVIVA_CORS_ORIGINS": "not json s3cr3t-token",
+        "ROBOVIVA_RETRIES": "many",
+    }
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(env, Settings, _Required)
+    shown = caught.value.message + repr(caught.value) + str(caught.value.problems)
+    assert "s3cr3t-token" not in shown
+    assert "key-secret" not in shown
+    assert "not json" not in shown
+
+
+def test_a_bad_json_list_is_collected_not_raised_raw() -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(
+            {"ROBOVIVA_CORS_ORIGINS": "nope", "ROBOVIVA_AWS_BUCKET": "b"}, Settings, _Required
+        )
+    assert (
+        caught.value.message == "ROBOVIVA_CORS_ORIGINS must be a JSON list of origins, got <hidden>"
+    )
+
+
+def test_a_union_field_reports_once() -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings({"ROBOVIVA_RETRIES": "many", "ROBOVIVA_AWS_BUCKET": "b"}, _Required)
+    assert caught.value.message.count("ROBOVIVA_RETRIES") == 1

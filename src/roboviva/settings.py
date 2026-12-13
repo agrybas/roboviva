@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextvars
 import os
+import re
 from collections.abc import Mapping  # noqa: TC003 - evaluated by the ContextVar below
 from typing import TYPE_CHECKING, Self, get_args, overload
 
@@ -20,6 +21,7 @@ from pydantic_settings import (
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
+from pydantic_settings.exceptions import SettingsError
 
 from roboviva.errors import ConfigurationError
 
@@ -102,19 +104,46 @@ def _is_secret(field: FieldInfo) -> bool:
 
 
 def _problems(cls: type[SettingsBase], exc: ValidationError) -> list[str]:
-    """One ``<ENV NAME> must be <description>, got <input>`` line per failed field."""
+    """One ``<ENV NAME> must be <description>, got <input>`` line per failed field.
+
+    Only a scalar input is ever echoed (a ``missing`` error carries the whole input dict of the
+    class, secrets included, so it is never shown), and a SecretStr field shows ``<hidden>``.
+    """
     prefix = str(cls.model_config.get("env_prefix", ""))
     lines: list[str] = []
+    seen: set[str] = set()
     for error in exc.errors(include_url=False, include_context=False):
         field_name = str(error["loc"][0]) if error["loc"] else ""
         field = cls.model_fields.get(field_name)
         if field is None:
-            lines.append(error["msg"])
+            lines.append(error["msg"].removeprefix("Value error, "))
             continue
-        shown = "<hidden>" if _is_secret(field) else repr(error["input"])
+        if field_name in seen:
+            continue  # a union-typed field reports once per member; one line per variable
+        seen.add(field_name)
+        name = (prefix + field_name).upper()
         wanted = field.description or error["msg"]
-        lines.append(f"{(prefix + field_name).upper()} must be {wanted}, got {shown}")
+        if error["type"] == "missing":
+            lines.append(f"{name} must be set ({wanted})")
+            continue
+        value = error["input"]
+        shown = (
+            "<hidden>"
+            if _is_secret(field) or not isinstance(value, str | int | float)
+            else repr(value)
+        )
+        lines.append(f"{name} must be {wanted}, got {shown}")
     return lines
+
+
+def _settings_error_problem(cls: type[SettingsBase], exc: SettingsError) -> str:
+    """A complex field whose text is not valid JSON: name the variable, never echo the text."""
+    match = re.search(r'error parsing value for field "(\w+)"', str(exc))
+    field = cls.model_fields.get(match.group(1)) if match else None
+    if match is None or field is None:
+        return "an environment variable could not be decoded"
+    name = (str(cls.model_config.get("env_prefix", "")) + match.group(1)).upper()
+    return f"{name} must be {field.description or 'valid JSON'}, got <hidden>"
 
 
 @overload
@@ -144,6 +173,8 @@ def load_settings(
                 loaded.append(cls())
             except ValidationError as exc:
                 problems.extend(_problems(cls, exc))
+            except SettingsError as exc:
+                problems.append(_settings_error_problem(cls, exc))
     finally:
         _ENV.reset(token)
     if problems:
