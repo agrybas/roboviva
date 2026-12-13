@@ -7,6 +7,10 @@ Add the matching entry to harness/KNOWN_DIVERGENCES.md in the same change.  Node
 "<file>::<test name>[<param id>]", e.g. "test_cue_sheet.py::test_x[case]".
 """
 
+STRING_ROUTE_ID = "KNOWN_DIVERGENCES.md#a-string-route-id-is-rejected-even-by-the-debug-text"
+
 DIVERGENCES: dict[str, str] = {
+    # Model (M1)
+    "test_cue_model.py::test_route_repr[string_id]": STRING_ROUTE_ID,
     # "<file>::<test>[<param id>]": "KNOWN_DIVERGENCES.md#<anchor>",
 }

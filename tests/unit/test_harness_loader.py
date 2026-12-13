@@ -47,8 +47,8 @@ def test_ping_reports_python_and_version(harness: SimpleNamespace) -> None:
 
 def test_unimplemented_operation_is_not_implemented_error(harness: SimpleNamespace) -> None:
     sut = harness.sut.Sut(harness.sut.make_backend("new"))
-    with pytest.raises(NotImplementedError, match="'enums'"):
-        sut.enums()
+    with pytest.raises(NotImplementedError, match="'paragraph_markup'"):
+        sut.paragraph_markup("x")
 
 
 def test_private_names_are_not_operations(harness: SimpleNamespace) -> None:
@@ -57,8 +57,10 @@ def test_private_names_are_not_operations(harness: SimpleNamespace) -> None:
         backend.call("_ops")
 
 
-def test_divergence_map_is_empty_at_m0(harness: SimpleNamespace) -> None:
-    assert harness.divergences.DIVERGENCES == {}
+def test_divergence_map_lists_the_string_id_entry(harness: SimpleNamespace) -> None:
+    assert harness.divergences.DIVERGENCES == {
+        "test_cue_model.py::test_route_repr[string_id]": harness.divergences.STRING_ROUTE_ID
+    }
 
 
 class _Item:
@@ -90,7 +92,7 @@ class _Config:
 
 @pytest.fixture
 def divergence_map(harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    monkeypatch.setitem(harness.conftest.DIVERGENCES, "test_a.py::test_x[p]", "K.md#anchor")
+    monkeypatch.setattr(harness.conftest, "DIVERGENCES", {"test_a.py::test_x[p]": "K.md#anchor"})
     return harness.conftest  # type: ignore[no-any-return]
 
 
@@ -119,7 +121,7 @@ def test_stale_entry_is_a_usage_error_on_a_full_run(divergence_map: ModuleType) 
 def test_stale_entry_for_an_uncollected_file_fails_a_full_run(
     harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(harness.conftest.DIVERGENCES, "test_no_such_file.py::test_x", "K.md#a")
+    monkeypatch.setattr(harness.conftest, "DIVERGENCES", {"test_no_such_file.py::test_x": "K.md#a"})
     with pytest.raises(pytest.UsageError, match="test_no_such_file"):
         harness.conftest._apply_divergences(_Config("new"), [_Item("test_a.py", "t")])
 
@@ -127,7 +129,7 @@ def test_stale_entry_for_an_uncollected_file_fails_a_full_run(
 def test_directory_prefix_in_a_key_is_normalised(
     harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(harness.conftest.DIVERGENCES, "tests/test_a.py::t", "K.md#a")
+    monkeypatch.setattr(harness.conftest, "DIVERGENCES", {"tests/test_a.py::t": "K.md#a"})
     item = _Item("test_a.py", "t")
     harness.conftest._apply_divergences(_Config("new"), [item])
     assert len(item.markers) == 1

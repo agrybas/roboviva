@@ -1,8 +1,8 @@
 # Known divergences
 
 Places where the rewrite deliberately behaves differently from the legacy
-service. **Currently empty of accepted divergences** — the rewrite has not
-started. This file is the template and the queue.
+service. Accepted entries are listed under "Accepted divergences" at the end; the
+candidates above them are the queue.
 
 `legacy/docs/behavior-catalogue.md` records what the legacy system *does*. This file
 records where we chose to differ, and why.
@@ -105,7 +105,18 @@ Not in the cue sheet contract, and not tested:
 
 ## Accepted divergences
 
-*(none yet)*
+### A string route id is rejected, even by the debug text
+
+**Legacy:** `Route.__init__` stored `route_id` unvalidated, so `repr(Route)` of a route with the
+string id `"6260667"` printed it; only the later header (`latex._makeHeader`) failed on it.
+**Rewrite:** `Route` validates `id` when it is built (an `int` or `None`; a `str` or `bool` raises a
+plain `TypeError`), so the failure moves from rendering to construction and the debug text of such a
+route does not exist.
+**Why:** the specification pins the `TypeError` for the string-id golden of `cue_sheet` and
+`render_pdf` (02 section 2.3); the one parity test that only formats the route cannot keep passing
+without accepting the bad id.
+**Affects:** nobody observable; the debug text is not a public interface.
+**Tests:** test_cue_model.py::test_route_repr[string_id].
 
 <!--
 Template:
