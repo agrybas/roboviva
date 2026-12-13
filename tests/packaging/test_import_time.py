@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Roboviva contributors
+"""The module-set gate: where pydantic may load (02 section 8.1).
+
+M2 covers `import roboviva`, `roboviva.errors` and `roboviva.providers.hints`; the CLI help path and
+the cache-hit assertions join with M10 (they need the CLI adapter and the PDF renderer).
+"""
+
+import subprocess
+import sys
+
+import pytest
+
+HEAVY = (
+    "pydantic",
+    "pydantic_core",
+    "pydantic_settings",
+    "reportlab",
+    "PIL",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "boto3",
+    "botocore",
+    "urllib.request",
+    "truststore",
+)
+
+
+def _modules_after(statement: str) -> set[str]:
+    code = f"import sys; {statement}; print('\\n'.join(sys.modules))"
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
+    ).stdout
+    return set(out.split())
+
+
+def _loaded(modules: set[str], names: tuple[str, ...]) -> list[str]:
+    return sorted(m for m in modules if any(m == n or m.startswith(f"{n}.") for n in names))
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "import roboviva",
+        "import roboviva; roboviva.__version__",
+        "import roboviva.errors",
+        "import roboviva.providers.hints",
+        "import roboviva._version, roboviva._userdirs",
+    ],
+)
+def test_the_light_paths_load_no_heavy_module(statement: str) -> None:
+    assert _loaded(_modules_after(statement), HEAVY) == []
+
+
+def test_the_lazy_exports_do_not_import_on_dir_or_hasattr_of_missing_names() -> None:
+    modules = _modules_after("import roboviva; dir(roboviva); hasattr(roboviva, 'nope')")
+    assert _loaded(modules, HEAVY) == []
+
+
+def test_generate_loads_pydantic_and_not_reportlab() -> None:
+    modules = _modules_after("from roboviva import generate; generate")
+    assert "pydantic" in modules
+    assert "roboviva.api" in modules
+    assert _loaded(modules, ("reportlab", "PIL", "fastapi", "boto3", "urllib.request")) == []
+
+
+def test_request_loads_pydantic_through_the_lazy_export() -> None:
+    modules = _modules_after("import roboviva; roboviva.Request")
+    assert "pydantic" in modules
+    assert "roboviva.contract" in modules
+
+
+def test_the_lazy_exports_resolve_to_the_defining_objects() -> None:
+    code = (
+        "import roboviva, roboviva.api, roboviva.contract, roboviva.errors, roboviva.services;"
+        "assert roboviva.generate is roboviva.api.generate;"
+        "assert roboviva.Request is roboviva.contract.Request;"
+        "assert roboviva.Result is roboviva.contract.Result;"
+        "assert roboviva.RobovivaError is roboviva.errors.RobovivaError;"
+        "assert roboviva.Services is roboviva.services.Services;"
+        "assert roboviva.resolve_source is roboviva.api.resolve_source"
+    )
+    subprocess.run([sys.executable, "-I", "-c", code], check=True)
+
+
+def test_an_unknown_export_is_an_attribute_error() -> None:
+    code = (
+        "import roboviva\n"
+        "try:\n roboviva.nope\nexcept AttributeError: pass\nelse: raise SystemExit(1)"
+    )
+    subprocess.run([sys.executable, "-I", "-c", code], check=True)

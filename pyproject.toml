@@ -108,20 +108,14 @@ fail_under = 90
 exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "raise NotImplementedError", "@overload", "\\.\\.\\.$"]
 
 # import-linter contracts: the canonical copy is architecture/07-build-ci-and-security.md section 1.1 (D42).
-# import-linter fails on a module that does not exist, so M0 carries only the part of contract 4 that
-# the five existing modules can satisfy. Each milestone that adds a module named in 07 section 1.1
-# adds it here in the same commit, and restores the contracts it unlocks:
-#   1 "core is adapter-free", 2 "model and ports are leaves", "renderers do not reach back",
-#   3 "cli is isolated ...", 5 "lambda handler uses only the contract surface" (adapters track).
-# M1 added contract 2 for `model` against the existing `pipeline` (import-linter also errors on a
-# forbidden module that does not exist, so `adapters`, `sheet`, ... wait for their modules) and the
-# _base, model and pipeline entries of contract 4's forbidden list.  Contract 1 needs
-# `roboviva.adapters` (its package arrives with the first adapter) and is still to add.
-# Contract 4's source_modules still to add: roboviva.adapters.cli._args, roboviva.errors,
-# roboviva.providers.hints (plus the ignore_imports line for errors -> problem); its forbidden
-# roboviva.* modules to add: api, contract, problem, settings, services,
-# sheet, renderers, templates, stores, net, providers.registry, providers.ridewithgps,
-# adapters.http, adapters.v1.
+# import-linter fails on a module that does not exist (as a source or as a forbidden module), so a
+# contract carries only the modules that exist. Each milestone that adds a module named in 07 section
+# 1.1 adds it here in the same commit. Still to add:
+#   1 "core is adapter-free" (needs `roboviva.adapters`, created by the first adapter; until then
+#     tests/unit/test_core_isolation.py scans the source for the same rule),
+#   2 forbidden `roboviva.adapters`; 3 "cli is isolated ..." and 5 "lambda handler ..." (adapters),
+#   4 source `roboviva.adapters.cli._args`; forbidden `roboviva.providers.ridewithgps` (M3/M4),
+#     `roboviva.adapters.http`, `roboviva.adapters.v1`.
 [tool.importlinter]
 root_packages = ["roboviva"]
 include_external_packages = true
@@ -129,12 +123,25 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "cli help path is lightweight"
 type = "forbidden"
-source_modules = ["roboviva._userdirs", "roboviva._version"]
+source_modules = ["roboviva.errors", "roboviva.providers.hints", "roboviva._userdirs",
+                  "roboviva._version"]
+# the lazy module-__getattr__ edge that grimp sees; the runtime gate (tests/packaging) is authoritative
+ignore_imports = ["roboviva.errors -> roboviva.problem"]
 forbidden_modules = ["pydantic", "pydantic_core", "pydantic_settings", "reportlab", "PIL", "truststore",
-                     "roboviva._base", "roboviva.model", "roboviva.pipeline"]
+                     "roboviva._base", "roboviva.api", "roboviva.contract", "roboviva.model",
+                     "roboviva.problem", "roboviva.settings", "roboviva.services", "roboviva.pipeline",
+                     "roboviva.sheet", "roboviva.renderers", "roboviva.templates", "roboviva.stores",
+                     "roboviva.net", "roboviva.providers.registry"]
 
 [[tool.importlinter.contracts]]
 name = "model and ports are leaves"
 type = "forbidden"
-source_modules = ["roboviva.model"]
-forbidden_modules = ["roboviva.pipeline"]
+source_modules = ["roboviva.model", "roboviva.ports"]
+forbidden_modules = ["roboviva.pipeline", "roboviva.sheet", "roboviva.providers", "roboviva.renderers",
+                     "roboviva.templates", "roboviva.api"]
+
+[[tool.importlinter.contracts]]
+name = "renderers do not reach back"
+type = "forbidden"
+source_modules = ["roboviva.renderers"]
+forbidden_modules = ["roboviva.pipeline", "roboviva.providers"]
