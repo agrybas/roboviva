@@ -29,3 +29,14 @@ def test_unknown_attribute_raises() -> None:
 
 def test_dir_lists_lazy_exports() -> None:
     assert {"generate", "Request", "__version__"} <= set(dir(roboviva))
+
+
+def test_lazy_export_imports_its_module_on_first_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    import posixpath
+
+    monkeypatch.setitem(roboviva._LAZY_EXPORTS, "join", "posixpath")
+    try:
+        assert roboviva.join is posixpath.join
+        assert vars(roboviva)["join"] is posixpath.join  # cached after the first access
+    finally:
+        vars(roboviva).pop("join", None)

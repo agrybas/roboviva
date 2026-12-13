@@ -1,0 +1,336 @@
+# Core CI (architecture/07-build-ci-and-security.md section 2.3).  M0 carries the core jobs only:
+#   changes, lint, types, repo-checks, layers, unit, build, harness-new, harness-legacy, ci-pass.
+# Not yet here (later milestones / other tracks): workflows-lint, docs, schemas, supply-chain,
+# cli-install-smoke, image, lambda-zip, sam-lint.  harness.yml stays until oracle-image.yml lands.
+#
+# `ci-pass` is the only status a ruleset should require from this workflow.
+#
+# Python legs: the 3.12 floor and the exact 3.14.x pin from .python-version on every run.  The "pin" leg
+# sets nothing (uv reads .python-version); the floor leg sets UV_PYTHON=3.12.
+# Cross-environment and cross-version comparisons use pdf_summary and the cue sheet, never SHA-256
+# of a PDF (zlib and zlib-ng differ between builds).
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [master, next-gen]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_LOCKED: "1"  # every `uv sync` / `uv run` fails on a stale uv.lock
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      src: ${{ steps.filter.outputs.src }}
+      harness: ${{ steps.filter.outputs.harness }}
+      legacy: ${{ steps.filter.outputs.legacy }}
+      workflows: ${{ steps.filter.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            src:
+              - 'src/**'
+              - 'tests/**'
+              - 'tools/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.python-version'
+            harness:
+              - 'harness/**'
+            legacy:
+              - 'legacy/**'
+            workflows:
+              - '.github/workflows/**'
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+
+  types:
+    # Runs on the 3.14 pin interpreter; mypy itself type-checks at the 3.12 floor (pyproject).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: uv run mypy
+
+  repo-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # golden-guard diffs against the pull request base
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: Licence headers (D22)
+        run: uv run python tools/check_headers.py
+      - name: Exact Python pin
+        run: uv run python tools/check_python_pin.py
+      - name: __lazy_modules__ rules
+        run: uv run python tools/check_lazy_modules.py
+      - name: Version equality (_version.py == pyproject.toml)
+        run: uv run pytest tests/unit/test_version.py -q
+      - name: Golden guard
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD -- harness/golden harness/corpus legacy)"
+          if [ -n "$changed" ] && ! echo "$LABELS" | jq -e 'index("golden regeneration")' > /dev/null; then
+            echo "These files are frozen without the 'golden regeneration' label:" >&2
+            echo "$changed" >&2
+            exit 1
+          fi
+
+  layers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "pin"]  # floor, and the pin ("pin" = uv reads .python-version)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Select the interpreter
+        env:
+          PY: ${{ matrix.python }}
+        run: if [ "$PY" != pin ]; then echo "UV_PYTHON=$PY" >> "$GITHUB_ENV"; fi
+      - run: uv sync --locked
+      - run: uv run lint-imports --no-cache
+      - run: uv run pytest tests/packaging -q
+
+  unit:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        python: ["3.12", "pin"]  # floor, and the pin ("pin" = uv reads .python-version)
+        include:
+          # Platform subset: only the platform-sensitive tests, on the pin.
+          - {os: macos-15, python: pin, subset: "tests/unit/test_fsutil.py tests/unit/test_userdirs.py tests/packaging"}
+          - {os: windows-2025, python: pin, subset: "tests/unit/test_fsutil.py tests/unit/test_userdirs.py tests/packaging"}
+          - {os: ubuntu-24.04-arm, python: pin, subset: "tests/unit/test_fsutil.py tests/unit/test_userdirs.py tests/packaging"}
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_LINK_MODE: ${{ matrix.os == 'windows-2025' && 'copy' || 'hardlink' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Select the interpreter
+        env:
+          PY: ${{ matrix.python }}
+        run: if [ "$PY" != pin ]; then echo "UV_PYTHON=$PY" >> "$GITHUB_ENV"; fi
+      - run: uv sync --locked
+      - name: Interpreter is the exact pin (pin legs)
+        if: matrix.python == 'pin'
+        run: test "$(uv run python -c 'import platform; print(platform.python_version())')" = "$(cat .python-version)"
+      - name: Tests, floor (default text encoding must never be relied on)
+        if: matrix.python == '3.12'
+        run: uv run python -X warn_default_encoding -W error::EncodingWarning -m pytest -q
+      - name: Tests with coverage, pin (Linux, full suite)
+        if: matrix.python == 'pin' && matrix.subset == ''
+        run: uv run pytest -q --cov --cov-report=term-missing --cov-report=xml
+      - name: Platform subset
+        if: matrix.subset != ''
+        env:
+          SUBSET: ${{ matrix.subset }}
+        run: uv run pytest -q $SUBSET
+      - name: Upload coverage
+        if: matrix.python == 'pin' && matrix.subset == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  build:
+    # Build once on the pin; every later job consumes this artifact (no leg builds the project).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Build the sdist and wheel
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" uv build --out-dir dist
+      - name: Wheel is byte-reproducible
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" uv build --wheel --out-dir dist-again
+          cmp dist/roboviva-*.whl dist-again/roboviva-*.whl
+      - name: Metadata and README render (twine check)
+        run: uvx twine check dist/*
+      - name: Wheel contents
+        run: |
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          (wheel,) = glob.glob("dist/*.whl")
+          names = zipfile.ZipFile(wheel).namelist()
+          bad = [n for n in names if n.startswith(("legacy/", "tests/", "harness/")) or n.endswith(".pyc")]
+          if bad:
+              sys.exit(f"unexpected files in the wheel: {bad}")
+          if "roboviva/py.typed" not in names:
+              sys.exit("roboviva/py.typed is missing from the wheel")
+          print(f"{wheel}: {len(names)} entries ok")
+          PY
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  harness-new:
+    needs: [changes, build]
+    if: needs.changes.outputs.src == 'true' || needs.changes.outputs.harness == 'true' || needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "pin"]  # floor, and the pin ("pin" = uv reads .python-version)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Corpus builders are deterministic
+        run: |
+          for b in build_corpus build_markup_corpus build_http_corpus build_rwgps_corpus; do
+            python3 "harness/corpus/$b.py"
+          done
+          git diff --exit-code harness/corpus/
+      - name: Harness venv with the built wheel (the SUT is the installed package)
+        env:
+          PY: ${{ matrix.python }}
+        run: |
+          if [ "$PY" = pin ]; then PY="$(cat .python-version)"; fi
+          uv venv --python "$PY" harness/.venv
+          uv pip install --python harness/.venv -r harness/requirements-dev.txt
+          wheel="$(ls dist/roboviva-*.whl)"
+          uv pip install --python harness/.venv "${wheel}[server]"
+      - name: Loader smoke - ping passes and the divergences hook collects cleanly
+        working-directory: harness
+        run: |
+          .venv/bin/python -c "
+          import sys; sys.path.insert(0, 'tests')
+          from sut import Sut, make_backend
+          print(Sut(make_backend('new')).ping())"
+          .venv/bin/python -m pytest --collect-only -q -p no:cacheprovider > /dev/null
+      - name: Parity run, --sut=new (baseline only until the core is complete)
+        # M0 baseline: every parity test fails with NotImplementedError.  Only strict xfails from
+        # tests/divergences.py may fail once the core lands (M10); this step becomes blocking then.
+        continue-on-error: true
+        working-directory: harness
+        run: .venv/bin/python -m pytest -p no:cacheprovider -q
+
+  harness-legacy:
+    # Proves the harness against the Python 2 original.  M0: the oracle image is built here;
+    # oracle-image.yml (content-addressed GHCR image) is deferred, and with it the retirement of harness.yml.
+    needs: [changes]
+    if: needs.changes.outputs.harness == 'true' || needs.changes.outputs.legacy == 'true' || needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Cache the pre-fetched TeX package
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: harness/oracle/.debcache
+          key: debcache-texlive-fonts-extra-2020.20210202-3
+      - run: harness/oracle/fetch_debs.sh
+      - run: harness/oracle/run.sh build
+      - name: Goldens are reproducible
+        run: harness/oracle/run.sh verify
+      - name: Harness venv
+        run: |
+          uv venv harness/.venv
+          uv pip install --python harness/.venv -r harness/requirements-dev.txt
+      - name: pytest --sut=legacy
+        working-directory: harness
+        run: .venv/bin/python -m pytest --sut=legacy -p no:cacheprovider
+
+  ci-pass:
+    if: always()
+    needs: [changes, lint, types, repo-checks, layers, unit, build, harness-new, harness-legacy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail on any failed or cancelled need (skipped is fine)
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'
