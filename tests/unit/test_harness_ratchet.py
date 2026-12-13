@@ -48,6 +48,26 @@ def test_listed_test_that_passes_must_come_off(tmp_path: Path) -> None:
     assert ratchet.main([str(better), "--list", str(listing)]) == 1
 
 
+def test_list_growth_relative_to_base_fails(tmp_path: Path) -> None:
+    base = tmp_path / "base.txt"
+    ratchet.main([str(_junit(tmp_path / "a.xml", ["a"], ["b"])), "--write", "--list", str(base)])
+    listing = tmp_path / "list.txt"
+    junit = _junit(tmp_path / "b.xml", ["a", "b"], [])
+    ratchet.main([str(junit), "--write", "--list", str(listing)])
+    assert ratchet.main([str(junit), "--list", str(listing), "--base", str(base)]) == 1
+
+
+def test_shrinking_or_identical_list_passes_against_base(tmp_path: Path) -> None:
+    base = tmp_path / "base.txt"
+    ratchet.main([str(_junit(tmp_path / "a.xml", ["a", "b"], [])), "--write", "--list", str(base)])
+    same = _junit(tmp_path / "s.xml", ["a", "b"], [])
+    assert ratchet.main([str(same), "--list", str(base), "--base", str(base)]) == 0
+    shrunk = tmp_path / "shrunk.txt"
+    smaller = _junit(tmp_path / "t.xml", ["a"], ["b"])
+    ratchet.main([str(smaller), "--write", "--list", str(shrunk)])
+    assert ratchet.main([str(smaller), "--list", str(shrunk), "--base", str(base)]) == 0
+
+
 def test_missing_list_means_nothing_may_fail(tmp_path: Path) -> None:
     listing = tmp_path / "none.txt"
     assert ratchet.main([str(_junit(tmp_path / "a.xml", [], ["a"])), "--list", str(listing)]) == 0

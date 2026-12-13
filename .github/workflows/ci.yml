@@ -286,6 +286,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # the ratchet reads the base branch's list
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -323,13 +324,25 @@ jobs:
         working-directory: harness
         run: |
           rc=0
-          .venv/bin/python -m pytest -p no:cacheprovider -q --junitxml=junit.xml || rc=$?
+          .venv/bin/python -m pytest -p no:cacheprovider -q --junitxml=../.harness-junit.xml || rc=$?
           test "$rc" -le 1
       - name: Ratchet - nothing outside the expected-failure list may fail, and the list may only shrink
         # tools/harness_expected_failures.txt is generated (check_harness_ratchet.py --write), never
         # hand-edited.  The M0 baseline is every test failing with NotImplementedError; each
         # milestone regenerates the list smaller.  Only strict xfails from divergences.py remain at M10.
-        run: uv run python tools/check_harness_ratchet.py harness/junit.xml
+        # The list may grow relative to the base branch only with the 'harness baseline growth' label
+        # (new parity tests were added).
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          args=()
+          if ! echo "$LABELS" | jq -e 'index("harness baseline growth")' > /dev/null \
+             && git cat-file -e "$BASE_SHA:tools/harness_expected_failures.txt" 2> /dev/null; then
+            git show "$BASE_SHA:tools/harness_expected_failures.txt" > "$RUNNER_TEMP/base-list.txt"
+            args=(--base "$RUNNER_TEMP/base-list.txt")
+          fi
+          uv run python tools/check_harness_ratchet.py "${args[@]}" .harness-junit.xml
 
   harness-legacy:
     # Proves the harness against the Python 2 original.  M0: the oracle image is built here;

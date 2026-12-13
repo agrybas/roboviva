@@ -9,6 +9,12 @@ milestone shrinks it.  Strict xfails from ``harness/tests/divergences.py`` are n
 
   check_harness_ratchet.py JUNIT_XML           compare a run with the expected-failure list
   check_harness_ratchet.py --write JUNIT_XML   regenerate the list from a run (never by hand)
+  check_harness_ratchet.py JUNIT_XML --base F  also fail if the list gained ids relative to F
+                                               (the base branch's list; CI passes it)
+
+Regenerate locally (see harness/README.md):
+  cd harness && .venv/bin/python -m pytest -q --junitxml=../.harness-junit.xml; cd ..
+  uv run python tools/check_harness_ratchet.py --write .harness-junit.xml
 
 The list is produced from a real run, outside the frozen harness trees.  Once the core is complete
 (M10) it is empty and the file can go.
@@ -52,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("junit", type=Path)
     parser.add_argument("--write", action="store_true", help="regenerate the expected list")
     parser.add_argument("--list", type=Path, default=LIST_FILE)
+    parser.add_argument("--base", type=Path, help="the base branch's list; the list may not grow")
     args = parser.parse_args(argv)
     failed = failing_ids(args.junit)
     if args.write:
@@ -60,12 +67,16 @@ def main(argv: list[str] | None = None) -> int:
         args.list.write_text(header + body, encoding="utf-8")
         print(f"check_harness_ratchet: wrote {len(failed)} ids to {args.list}")
         return 0
-    new, fixed = compare(failed, read_list(args.list))
+    expected = read_list(args.list)
+    grown = sorted(expected - read_list(args.base)) if args.base else []
+    for node in grown:
+        print(f"ADDED TO THE LIST (a regression relative to the base): {node}")
+    new, fixed = compare(failed, expected)
     for node in new:
         print(f"NEWLY FAILING (not on the list): {node}")
     for node in fixed:
         print(f"NOW PASSING, remove from the list (regenerate with --write): {node}")
-    if new or fixed:
+    if new or fixed or grown:
         return 1
     print(f"check_harness_ratchet: ok ({len(failed)} expected failures)")
     return 0

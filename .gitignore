@@ -64,5 +64,8 @@ docs/_build/
 .DS_Store
 .idea/
 
+# Local parity-run output (see harness/README.md)
+.harness-junit.xml
+
 # Agentic Development
 .claude/

@@ -157,6 +157,16 @@ uv pip install --python harness/.venv dist/roboviva-*.whl
 cd harness && .venv/bin/python -m pytest      # --sut=new is the default
 ```
 
+The parity run is gated by a ratchet (`tools/check_harness_ratchet.py`): tests listed in
+`tools/harness_expected_failures.txt` may fail, nothing else may, and the list may only
+shrink relative to the base branch (label `harness baseline growth` allows growth). After a
+milestone, regenerate the list from a local run:
+
+```bash
+cd harness && .venv/bin/python -m pytest -q --junitxml=../.harness-junit.xml; cd ..
+uv run python tools/check_harness_ratchet.py --write .harness-junit.xml
+```
+
 Intentional divergences (below) are listed in `tests/divergences.py` and applied as
 strict xfails by a hook in `tests/conftest.py` **only under `--sut=new`**, so
 `--sut=legacy` stays green.
