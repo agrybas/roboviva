@@ -9,12 +9,17 @@ ReportLab or the network stack (02-core-library.md section 8.1).
 from __future__ import annotations
 
 import importlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from roboviva._version import __version__
 
-# Public name -> defining module. The modules arrive with later milestones; until then
-# touching one of these names raises ModuleNotFoundError from the import below.
+if TYPE_CHECKING:
+    from roboviva.api import generate, resolve_source
+    from roboviva.contract import Request, Result
+    from roboviva.errors import RobovivaError
+    from roboviva.services import Services
+
+# Public name -> defining module, imported on first access.
 _LAZY_EXPORTS: dict[str, str] = {
     "generate": "roboviva.api",
     "resolve_source": "roboviva.api",
@@ -24,7 +29,15 @@ _LAZY_EXPORTS: dict[str, str] = {
     "Services": "roboviva.services",
 }
 
-__all__ = ["__version__", *sorted(_LAZY_EXPORTS)]
+__all__ = [
+    "Request",
+    "Result",
+    "RobovivaError",
+    "Services",
+    "__version__",
+    "generate",
+    "resolve_source",
+]
 
 
 def __getattr__(name: str) -> Any:  # noqa: ANN401 - PEP 562 hook
