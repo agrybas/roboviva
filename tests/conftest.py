@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from hypothesis import HealthCheck, settings
+from roboviva_testing.world import World, make_world
 
 settings.register_profile("ci", derandomize=True, deadline=None, max_examples=100, print_blob=True)
 settings.register_profile("nightly", deadline=None, max_examples=500)
@@ -49,3 +50,21 @@ def _network_guard(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
     if request.node.get_closest_marker("allow_network") is None:
         monkeypatch.setattr(socket.socket, "connect", _guarded(_connect))
         monkeypatch.setattr(socket.socket, "connect_ex", _guarded(_connect_ex))
+
+
+@pytest.fixture
+def no_builtins(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Empty the three built-in spec tables, so a test sees only what it registers."""
+    from roboviva.providers import hints
+    from roboviva.renderers import registry as renderers
+    from roboviva.templates import registry as templates
+
+    monkeypatch.setattr(hints, "BUILTIN", {})
+    monkeypatch.setattr(renderers, "_BUILTIN", {})
+    monkeypatch.setattr(templates, "_BUILTIN", {})
+
+
+@pytest.fixture
+def world(no_builtins: None) -> World:
+    """A fresh fake world (see ``roboviva_testing.world``)."""
+    return make_world()
