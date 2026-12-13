@@ -130,6 +130,40 @@ the route's text (the repr is printed by the CLI and error paths in legacy).
 **Affects:** no rider-visible change: the threshold is reachable only through the provider-private `turn_modifier` and the harness op; nothing passes a non-default value today.
 **Tests:** none in the parity suite: the frozen corpus has no case that passes a threshold, and `test_quick_modifier_from_proximity` uses the default, so it does not diverge. Covered by the unit test `test_quick_threshold_is_honoured` in tests/unit/test_rwgps_rules.py.
 
+### Upstream failures are not reported as a bad route id
+
+**Legacy:** every RideWithGpsError (404, 500, three timeouts, empty body, malformed JSON) rendered
+"'<id>' is not a valid RideWithGPS Route".
+**Rewrite:** only a genuine not-found (404/410, and private 401/403) says so. Other upstream failures are
+reported as upstream problems: the legacy page shows "Error querying RideWithGPS" (0xFA), `/api/v1` answers
+502/504 with problem+json, the CLI exits 4 or 5 with an actionable one-line message.
+**Why:** the rider is blamed for an outage (accepted fix, extended to all upstream failures by H3).
+**Affects:** riders and monitoring: outages are now distinguishable.
+**Tests (strict xfail):** test_rwgps_fetch.py::test_fetch_json[server_error_500_reported_as_bad_route],
+test_rwgps_fetch.py::test_http_errors_all_report_unknown_route_id (the whole test, because its 500 half fails).
+The two whole-scenario tests of the HTTP track, `test_upstream_outage_is_reported_as_a_bad_route_number` and
+`test_endpoint_scenario[upstream_500_also_blames_the_route_id]`, are mapped when that track adds the `http`
+operation.
+Library-level timeout, empty-body and malformed-JSON cases keep their legacy error names and messages through
+the harness shim and stay green (06 section 2.4, D37).
+
+### Legacy-only API removed
+
+**Legacy:** `ridewithgps.getETagAndCuesheet_viaCSV` and `getEtagForCSV` were public functions with tests. The CSV
+endpoint now serves HTML, so the CSV path was non-functional, and `getEtagForCSV` raised `UnboundLocalError` after three
+timeouts. `tex.escape_latex`, `tex2pdf`, `latex2dvi`, `tex2dvi` and the `static_beta/` folder were unused.
+**Rewrite:** none of these is reimplemented. The harness operations `csv_rows_to_entries` and `fetch_csv` raise
+`NotImplementedError("removed: see KNOWN_DIVERGENCES.md")`. `Instruction.CROSSES` and `Instruction.CAT_5` stay in the
+enums, because the harness pins them and their removal is a separate decision.
+**Why:** the brief lists this legacy-only API as slated for deletion. The CSV path cannot work against today's upstream.
+**Affects:** nobody known. No code in the repository called the CSV functions, and `static_beta/` was referenced by
+nothing.
+**Tests:** test_rwgps_fetch.py::test_fetch_csv[basic], test_rwgps_fetch.py::test_fetch_csv[header_pruned],
+test_rwgps_fetch.py::test_fetch_csv[embedded_newline_in_quoted_field], test_rwgps_fetch.py::test_fetch_csv[trailing_blank_line],
+test_rwgps_fetch.py::test_fetch_csv[not_modified_304], test_rwgps_fetch.py::test_fetch_csv[html_instead_of_csv],
+test_rwgps_fetch.py::test_csv_endpoint_returns_html_today, test_rwgps_fetch.py::test_csv_path_produces_no_name_and_no_elevation,
+test_rwgps_fetch.py::test_csv_embedded_newline_is_swallowed_not_split.
+
 <!--
 Template:
 

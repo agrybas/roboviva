@@ -9,8 +9,25 @@ Add the matching entry to harness/KNOWN_DIVERGENCES.md in the same change.  Node
 
 STRING_ROUTE_ID = "KNOWN_DIVERGENCES.md#a-string-route-id-is-rejected-even-by-the-debug-text"
 
+UPSTREAM_BLAME = "KNOWN_DIVERGENCES.md#upstream-failures-are-not-reported-as-a-bad-route-id"
+CSV_REMOVED = "KNOWN_DIVERGENCES.md#legacy-only-api-removed"
+
 DIVERGENCES: dict[str, str] = {
     # Model (M1)
     "test_cue_model.py::test_route_repr[string_id]": STRING_ROUTE_ID,
+    # RideWithGPS fetch (M4): the route-blaming 500 (H3; timeouts, empty and malformed bodies keep
+    # their legacy names through the shim in new_backend.py and stay green)
+    "test_rwgps_fetch.py::test_fetch_json[server_error_500_reported_as_bad_route]": UPSTREAM_BLAME,
+    "test_rwgps_fetch.py::test_http_errors_all_report_unknown_route_id": UPSTREAM_BLAME,
+    # The CSV path is not reimplemented (the brief's legacy-only API)
+    "test_rwgps_fetch.py::test_fetch_csv[basic]": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_fetch_csv[header_pruned]": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_fetch_csv[embedded_newline_in_quoted_field]": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_fetch_csv[trailing_blank_line]": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_fetch_csv[not_modified_304]": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_fetch_csv[html_instead_of_csv]": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_csv_endpoint_returns_html_today": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_csv_path_produces_no_name_and_no_elevation": CSV_REMOVED,
+    "test_rwgps_fetch.py::test_csv_embedded_newline_is_swallowed_not_split": CSV_REMOVED,
     # "<file>::<test>[<param id>]": "KNOWN_DIVERGENCES.md#<anchor>",
 }

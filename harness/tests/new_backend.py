@@ -10,19 +10,83 @@ NotImplementedError for a missing method, which is the intended failure.
 
 from __future__ import annotations
 
+import contextlib
+import ipaddress
+import socket
 import sys
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, NoReturn
 
 try:
     import roboviva
+    from roboviva.api import fetch_route
+    from roboviva.errors import (
+        RobovivaError,
+        RouteNotFound,
+        UpstreamInvalidResponse,
+        UpstreamUnreachable,
+    )
     from roboviva.model import Color, Entry, Instruction, Modifier, Route
     from roboviva.pipeline.colors import color_from_instruction
+    from roboviva.providers.base import Fetched
     from roboviva.providers.ridewithgps import rules
+    from roboviva.services import Services
+    from roboviva.settings import Settings
 except ImportError as exc:  # pragma: no cover - environment error
     raise ImportError(
         "the rewrite is not installed in this environment. Build it and install the wheel: "
         "uv build && uv pip install dist/roboviva-*.whl (see harness/README.md)"
     ) from exc
+
+# The test doubles are never in the wheel (06 section 5); they sit next to the harness in the repo.
+_SUPPORT = Path(__file__).resolve().parents[2] / "tests" / "support"
+if str(_SUPPORT) not in sys.path:
+    sys.path.insert(0, str(_SUPPORT))
+from roboviva_testing.scripted_http import ScriptedHttpClient  # noqa: E402
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
+_Address = tuple[object, ...] | str | bytes
+_REMOVED = "removed: see KNOWN_DIVERGENCES.md"
+_UNSET = "__unset__"  # the harness's "do not pass api_key" sentinel
+
+
+def _is_loopback(address: object) -> bool:
+    """True for loopback hosts and AF_UNIX paths: the only places a test may connect."""
+    if not isinstance(address, tuple):  # an AF_UNIX path
+        return True
+    host = str(address[0]).split("%")[0]
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost"
+
+
+@contextlib.contextmanager
+def _network_guard() -> Iterator[None]:
+    """Fail any connect to a non-loopback address while an operation runs (06 section 6.2).
+
+    Held per operation rather than per session so the opt-in ``live`` tests, which use urllib
+    themselves, are unaffected.
+    """
+    real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
+
+    def guarded(real: Callable[[socket.socket, _Address], object]) -> Callable[..., object]:
+        def connect(self: socket.socket, address: _Address) -> object:
+            if not _is_loopback(address):
+                raise AssertionError("network access in a test")
+            return real(self, address)
+
+        return connect
+
+    socket.socket.connect = guarded(real_connect)  # type: ignore[method-assign,assignment]
+    socket.socket.connect_ex = guarded(real_connect_ex)  # type: ignore[method-assign,assignment]
+    try:
+        yield
+    finally:
+        socket.socket.connect = real_connect  # type: ignore[method-assign]
+        socket.socket.connect_ex = real_connect_ex  # type: ignore[method-assign]
 
 
 class Ops:
@@ -73,6 +137,65 @@ class Ops:
     def entry_from_rwgps(self, entry: dict[str, Any]) -> dict[str, Any]:
         """A RideWithGPS point converted to an entry, as JSON."""
         return rules.to_entry(rules.RwgpsPoint(**entry)).model_dump(mode="json")
+
+    def csv_rows_to_entries(self, rows: list[object], encode_utf8: bool = False) -> NoReturn:
+        """Removed with the CSV path (KNOWN_DIVERGENCES.md, "Legacy-only API removed")."""
+        raise NotImplementedError(_REMOVED)
+
+    def fetch_csv(self, route_id: int, etag: str | None = None, script: object = None) -> NoReturn:
+        """Removed with the CSV path (KNOWN_DIVERGENCES.md, "Legacy-only API removed")."""
+        raise NotImplementedError(_REMOVED)
+
+    def fetch_json(
+        self,
+        route_id: int,
+        etag: str | None = None,
+        script: list[dict[str, Any]] | None = None,
+        api_key: str | None = _UNSET,
+    ) -> dict[str, Any]:
+        """Fetch a route against a scripted network, as legacy ``getETagAndCuesheet_viaJSON``.
+
+        Returns ``{ok, etag, route, requests}`` or ``{ok: False, error: {type, message},
+        requests}``; ``route`` is None for a 304. Failures go through ``_legacy_error``.
+        """
+        http = ScriptedHttpClient(script or [])
+        env: dict[str, str] = {}
+        if api_key != _UNSET:
+            env["ROBOVIVA_RWGPS_API_KEY"] = "None" if api_key is None else api_key
+        settings = Settings.from_env(env)  # an explicit mapping: the host environment is ignored
+        services = Services.from_env(settings=settings, http=http)
+        with _network_guard():
+            try:
+                _, _, outcome = fetch_route(str(route_id), services, validator=etag)
+            except RobovivaError as exc:
+                error = self._legacy_error(exc, route_id, settings.http_attempts)
+                return {"ok": False, "error": error, "requests": http.requests}
+        route = outcome.route.model_dump(mode="json") if isinstance(outcome, Fetched) else None
+        return {"ok": True, "etag": outcome.validator, "route": route, "requests": http.requests}
+
+    @staticmethod
+    def _legacy_error(exc: RobovivaError, route_id: int, attempts: int) -> dict[str, str]:
+        """Translate a core error to the legacy ``{type, message}`` where legacy is preserved.
+
+        Keys on the error's structure (class, ``reason``, ``missing_key``), never its text
+        (06 section 2.4). A route-blaming upstream failure (a 5xx, any other unexpected status)
+        deliberately keeps its true class and message: that is the accepted H3 divergence.
+        """
+        no_data = f"No data from RideWithGPS after {attempts} tries"
+        match exc:
+            case RouteNotFound():
+                return {"type": "RideWithGpsError", "message": f"Unknown Route ID: {route_id}"}
+            case UpstreamUnreachable(reason="timeout" | "budget"):
+                return {"type": "RideWithGpsError", "message": no_data}
+            case UpstreamInvalidResponse(reason="empty"):
+                return {"type": "RideWithGpsError", "message": no_data}
+            case UpstreamInvalidResponse(reason="undecodable"):
+                text = f"Error decoding JSON output:\n {exc.detail}"
+                return {"type": "RideWithGpsError", "message": text}
+            case UpstreamInvalidResponse(reason="shape", missing_key=str() as key):
+                return {"type": "KeyError", "message": str(KeyError(key))}
+            case _:
+                return {"type": type(exc).__name__, "message": exc.message}
 
     def close(self) -> None:
         """Release anything the operations hold (nothing yet)."""
