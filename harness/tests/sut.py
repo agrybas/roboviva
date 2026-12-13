@@ -189,11 +189,13 @@ def pdf_summary(pdf_bytes: bytes | None, error: Exception | None = None) -> dict
 
 
 class NewBackend:
-    """Dispatches to the rewrite.
+    """Thin loader for the rewrite; the operations live in new_backend.py.
 
-    Deliberately unimplemented: until the rewrite exists, every parity test
-    fails loudly with a message naming the operation that is missing. That is
-    the TDD target, and a skipped test would hide it.
+    The rewrite is reached as an *installed package* in the harness venv (the built
+    wheel, never `src/` on sys.path), so the harness keeps its tiny dependency set
+    and tests what a user would install. Operations the rewrite does not implement
+    yet fail with NotImplementedError rather than being skipped: the work remaining
+    stays visible.
 
     The rendering operations, in ReportLab terms (see cuesheet.py):
 
@@ -209,13 +211,21 @@ class NewBackend:
     covers the real rendering input rather than a parallel description of it.
     """
 
+    def __init__(self) -> None:
+        import new_backend  # same directory as this file
+
+        self._ops = new_backend.Ops()
+
     def call(self, op: str, **args: Any) -> Any:
-        raise NotImplementedError(
-            "the rewrite does not implement %r yet. Run the suite against the "
-            "legacy oracle with --sut=legacy to verify the harness itself." % op)
+        fn = getattr(self._ops, op, None)
+        if fn is None or op.startswith("_") or not callable(fn):
+            raise NotImplementedError(
+                "the rewrite does not implement %r yet. Run the suite against the "
+                "legacy oracle with --sut=legacy to verify the harness itself." % op)
+        return fn(**args)
 
     def close(self) -> None:
-        pass
+        self._ops.close()
 
 
 _BACKENDS = {"legacy": LegacyBackend, "new": NewBackend}

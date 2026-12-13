@@ -16,6 +16,7 @@ import os
 import pytest
 
 import cuesheet
+from divergences import DIVERGENCES
 from sut import Sut, make_backend
 from tex2markup import TexParseError
 
@@ -38,7 +39,36 @@ def pytest_configure(config):
         "markers", "live: hits ridewithgps.com; excluded unless -m live")
 
 
+def _apply_divergences(config, items):
+    """Mark accepted divergences as strict xfails -- under --sut=new only.
+
+    An unconditional xfail(strict=True) would XPASS, and so fail, against the legacy
+    oracle, which must stay green; hence one data file and this hook.
+    """
+    if config.getoption("--sut") != "new":
+        return
+    keys = set()
+    for item in items:
+        key = "%s::%s" % (item.path.name, item.name)  # item.name includes [param id]
+        keys.add(key)
+        anchor = DIVERGENCES.get(key)
+        if anchor:
+            item.add_marker(pytest.mark.xfail(strict=True, reason="see %s" % anchor))
+    # A stale entry must not linger. A narrowed run (-k, -m, or explicit paths) legitimately
+    # collects less, so those only check entries for the files they did collect.
+    unknown = set(DIVERGENCES) - keys
+    if config.getoption("-k") or config.getoption("-m"):
+        return
+    if config.args:
+        files = {item.path.name for item in items}
+        unknown = {k for k in unknown if k.split("::")[0] in files}
+    if unknown:
+        raise pytest.UsageError(
+            "divergences.py lists unknown tests: %s" % sorted(unknown))
+
+
 def pytest_collection_modifyitems(config, items):
+    _apply_divergences(config, items)
     if config.getoption("-m") == "live":
         return
     skip_live = pytest.mark.skip(reason="needs network; run with -m live")

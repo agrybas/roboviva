@@ -144,6 +144,23 @@ layer, checked against its own cue sheet.
 
 ## How the rewrite plugs in
 
+`NewBackend` in `tests/sut.py` is a thin loader: it imports `tests/new_backend.py`
+and calls `Ops.<operation>`. The rewrite is reached as an **installed package**,
+never as `src/` on `sys.path`, so the harness venv stays `pytest`, `pypdf` and the
+built wheel:
+
+```bash
+uv build
+uv venv --python 3.14 harness/.venv           # or --python 3.12 for the floor leg
+uv pip install --python harness/.venv -r harness/requirements-dev.txt
+uv pip install --python harness/.venv dist/roboviva-*.whl
+cd harness && .venv/bin/python -m pytest      # --sut=new is the default
+```
+
+Intentional divergences (below) are listed in `tests/divergences.py` and applied as
+strict xfails by a hook in `tests/conftest.py` **only under `--sut=new`**, so
+`--sut=legacy` stays green.
+
 `tests/sut.py` defines every operation the harness exercises, as JSON in and
 JSON out. The rewrite is free to use dataclasses, real enums, pydantic,
 whatever — it only has to satisfy `NewBackend.call()`.
