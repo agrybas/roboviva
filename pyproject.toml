@@ -116,8 +116,7 @@ exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "raise NotImp
 #   1 "core is adapter-free" (needs `roboviva.adapters`, created by the first adapter; until then
 #     tests/unit/test_core_isolation.py scans the source for the same rule),
 #   2 forbidden `roboviva.adapters`; 3 "cli is isolated ..." and 5 "lambda handler ..." (adapters),
-#   4 source `roboviva.adapters.cli._args`; forbidden `roboviva.providers.ridewithgps` (M3/M4),
-#     `roboviva.adapters.http`, `roboviva.adapters.v1`.
+#   4 source `roboviva.adapters.cli._args`; `roboviva.adapters.http`, `roboviva.adapters.v1`.
 [tool.importlinter]
 root_packages = ["roboviva"]
 include_external_packages = true
@@ -133,7 +132,7 @@ forbidden_modules = ["pydantic", "pydantic_core", "pydantic_settings", "reportla
                      "roboviva._base", "roboviva.api", "roboviva.contract", "roboviva.model",
                      "roboviva.problem", "roboviva.settings", "roboviva.services", "roboviva.pipeline",
                      "roboviva.sheet", "roboviva.renderers", "roboviva.templates", "roboviva.stores",
-                     "roboviva.net", "roboviva.providers.registry"]
+                     "roboviva.net", "roboviva.providers.registry", "roboviva.providers.ridewithgps"]
 
 [[tool.importlinter.contracts]]
 name = "model and ports are leaves"

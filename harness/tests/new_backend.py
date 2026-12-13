@@ -17,6 +17,7 @@ try:
     import roboviva
     from roboviva.model import Color, Entry, Instruction, Modifier, Route
     from roboviva.pipeline.colors import color_from_instruction
+    from roboviva.providers.ridewithgps import rules
 except ImportError as exc:  # pragma: no cover - environment error
     raise ImportError(
         "the rewrite is not installed in this environment. Build it and install the wheel: "
@@ -49,6 +50,29 @@ class Ops:
     def route_repr(self, route: dict[str, Any]) -> str:
         """The legacy fixed-width text of a route."""
         return str(Route.model_validate(route))
+
+    def clean_description(self, description: str) -> str:
+        """The description with the redundant turn verb and any leading tag removed."""
+        return rules.clean_description(description)
+
+    def parse_custom_instruction(self, description: str) -> str | None:
+        """The leading ``[tag]`` text, or None."""
+        return rules.parse_custom_tag(description)
+
+    def instruction_str_to_cue(self, instruction_str: str) -> str:
+        """The Instruction value for a RideWithGPS type (unknown types pass through)."""
+        return rules.map_instruction(instruction_str)
+
+    def modifier_for(self, entry: dict[str, Any], quick_threshold_mi: float | None = None) -> str:
+        """The modifier value of a RideWithGPS point; None keeps the default threshold."""
+        point = rules.RwgpsPoint(**entry)
+        if quick_threshold_mi is None:
+            return rules.turn_modifier(point).value
+        return rules.turn_modifier(point, quick_threshold_mi).value
+
+    def entry_from_rwgps(self, entry: dict[str, Any]) -> dict[str, Any]:
+        """A RideWithGPS point converted to an entry, as JSON."""
+        return rules.to_entry(rules.RwgpsPoint(**entry)).model_dump(mode="json")
 
     def close(self) -> None:
         """Release anything the operations hold (nothing yet)."""
