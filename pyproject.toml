@@ -66,7 +66,9 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseS
 "src/roboviva/renderers/pdf/**" = ["TID251"]
 "src/roboviva/adapters/**" = ["TID251"]
 "src/roboviva/settings.py" = ["TID251"]
-"tests/**" = ["S101", "ANN", "D"]
+# annotations in tests are not import-cost sensitive; tests run trusted subprocesses and look at
+# pydantic-settings internals
+"tests/**" = ["S101", "S603", "ANN", "D", "TC", "TID251"]
 "tools/**" = ["T20"]
 
 [tool.mypy]
@@ -78,7 +80,7 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "po
 # The harness files this project owns are typed; the frozen ones (sut, conftest, cuesheet, tex2markup,
 # the test_*.py files) are not, and are only reached through the override below.
 files = ["src", "tests", "tools", "harness/tests/new_backend*.py", "harness/tests/divergences.py"]
-mypy_path = "harness/tests"
+mypy_path = "harness/tests:tests/support"
 
 [[tool.mypy.overrides]]
 module = ["sut", "cuesheet", "tex2markup"]
@@ -92,6 +94,7 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests/support"]  # roboviva_testing: the doubles, never in the wheel
 addopts = "-ra --strict-markers --strict-config"
 markers = ["allow_network: the test may open non-loopback sockets (only the live tier)"]
 
