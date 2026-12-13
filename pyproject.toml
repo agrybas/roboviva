@@ -75,7 +75,15 @@ python_version = "3.12"
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
-files = ["src", "tests", "tools"]
+# The harness files this project owns are typed; the frozen ones (sut, conftest, cuesheet, tex2markup,
+# the test_*.py files) are not, and are only reached through the override below.
+files = ["src", "tests", "tools", "harness/tests/new_backend*.py", "harness/tests/divergences.py"]
+mypy_path = "harness/tests"
+
+[[tool.mypy.overrides]]
+module = ["sut", "cuesheet", "tex2markup"]
+follow_imports = "skip"
+ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true
@@ -102,6 +110,10 @@ exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "raise NotImp
 # adds it here in the same commit, and restores the contracts it unlocks:
 #   1 "core is adapter-free", 2 "model and ports are leaves", "renderers do not reach back",
 #   3 "cli is isolated ...", 5 "lambda handler uses only the contract surface" (adapters track).
+# M1 added contract 2 for `model` against the existing `pipeline` (import-linter also errors on a
+# forbidden module that does not exist, so `adapters`, `sheet`, ... wait for their modules) and the
+# _base, model and pipeline entries of contract 4's forbidden list.  Contract 1 needs
+# `roboviva.adapters` (its package arrives with the first adapter) and is still to add.
 # Contract 4's source_modules still to add: roboviva.adapters.cli._args, roboviva.errors,
 # roboviva.providers.hints (plus the ignore_imports line for errors -> problem); its forbidden
 # roboviva.* modules to add: _base, api, contract, model, problem, settings, services, pipeline,
@@ -115,4 +127,11 @@ include_external_packages = true
 name = "cli help path is lightweight"
 type = "forbidden"
 source_modules = ["roboviva._userdirs", "roboviva._version"]
-forbidden_modules = ["pydantic", "pydantic_core", "pydantic_settings", "reportlab", "PIL", "truststore"]
+forbidden_modules = ["pydantic", "pydantic_core", "pydantic_settings", "reportlab", "PIL", "truststore",
+                     "roboviva._base", "roboviva.model", "roboviva.pipeline"]
+
+[[tool.importlinter.contracts]]
+name = "model and ports are leaves"
+type = "forbidden"
+source_modules = ["roboviva.model"]
+forbidden_modules = ["roboviva.pipeline"]
