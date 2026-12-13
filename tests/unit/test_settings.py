@@ -3,9 +3,19 @@
 """Settings: defaults, the bool grammar, the injected environment, secrets and the one error."""
 
 import os
+import traceback
+from collections.abc import Mapping
+from typing import Literal
 
 import pytest
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import (
+    BaseModel,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from roboviva.errors import ConfigurationError
 from roboviva.settings import Settings, SettingsBase, load_settings
@@ -196,3 +206,100 @@ def test_a_union_field_reports_once() -> None:
     with pytest.raises(ConfigurationError) as caught:
         load_settings({"ROBOVIVA_RETRIES": "many", "ROBOVIVA_AWS_BUCKET": "b"}, _Required)
     assert caught.value.message.count("ROBOVIVA_RETRIES") == 1
+
+
+SECRET = "s3cr3t-XYZ"  # noqa: S105
+
+
+class _Inner(BaseModel):
+    token: SecretStr = Field(min_length=20)
+    note: str = ""
+
+
+class _Leaky(SettingsBase):
+    """Every shape a field can take; the validators quote their input on purpose."""
+
+    aws: _Inner | None = Field(None, description="a JSON object")
+    required_aws: _Inner | None = Field(None, description="a JSON object")
+    origins: list[str] | None = Field(None, description="a JSON list")
+    secret_list: list[SecretStr] | None = Field(None, description="a JSON list of secrets")
+    token: SecretStr | None = Field(None, min_length=20, description="at least 20 characters")
+    mode: Literal["a", "b"] = Field("a", description="a or b")
+    count: int = Field(1, ge=1, description="a positive whole number")
+    quoted: str = Field("x", description="a short word")
+    must_have: str = Field(description="a word")
+
+    @field_validator("quoted")
+    @classmethod
+    def _quote(cls, value: str) -> str:
+        if value != "x":
+            raise ValueError(f"bad value {value}")
+        return value
+
+    @model_validator(mode="after")
+    def _combo(self) -> "_Leaky":
+        if self.count == 7:
+            raise ValueError(f"combination with {self.token} rejected")
+        return self
+
+
+_CASES: dict[str, Mapping[str, str]] = {
+    "nested scalar of a secret": {"ROBOVIVA_AWS": f'{{"token": "{SECRET}"}}'},
+    "broken json, optional complex": {"ROBOVIVA_AWS": f'{{"token": "{SECRET}"'},
+    "broken json, other complex": {"ROBOVIVA_REQUIRED_AWS": f'{{"token": "{SECRET}"'},
+    "broken json list": {"ROBOVIVA_ORIGINS": f"[{SECRET}"},
+    "list of the wrong type": {"ROBOVIVA_ORIGINS": f'[1, "{SECRET}"]'},
+    "list of secrets, invalid": {"ROBOVIVA_SECRET_LIST": f'["{SECRET}", 5]'},
+    "too short secret": {"ROBOVIVA_TOKEN": SECRET},
+    "missing beside secrets": {
+        "ROBOVIVA_TOKEN": SECRET,
+        "ROBOVIVA_AWS": f'{{"token": "{SECRET}"}}',
+    },
+    "model validator quoting a secret": {"ROBOVIVA_COUNT": "7", "ROBOVIVA_TOKEN": SECRET * 3},
+}
+
+
+@pytest.mark.parametrize("env", _CASES.values(), ids=_CASES.keys())
+def test_no_secret_text_reaches_any_part_of_the_error(env: Mapping[str, str]) -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(dict(env), _Leaky)
+    exc = caught.value
+    assert exc.__cause__ is None
+    assert exc.__context__ is None  # no pydantic error (it holds the whole input) is chained
+    chain = "".join(traceback.format_exception(exc))
+    shown = [str(exc), repr(exc), str(exc.args), str(exc.problems), str(exc.detail), chain]
+    for text in shown:
+        assert SECRET not in text
+    assert "\n" not in exc.message
+
+
+def test_a_plain_scalar_is_echoed_but_a_secret_beside_it_is_not() -> None:
+    env = {"ROBOVIVA_COUNT": "many", "ROBOVIVA_TOKEN": SECRET, "ROBOVIVA_MUST_HAVE": "w"}
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(env, _Leaky)
+    assert "ROBOVIVA_COUNT must be a positive whole number, got 'many'" in caught.value.message
+    assert SECRET not in caught.value.message
+
+
+def test_a_plain_scalar_is_still_echoed() -> None:
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings({"ROBOVIVA_COUNT": "0", "ROBOVIVA_MODE": "c"}, _Leaky)
+    assert "ROBOVIVA_COUNT must be a positive whole number, got '0'" in caught.value.message
+    assert "ROBOVIVA_MODE must be a or b, got 'c'" in caught.value.message
+    assert "ROBOVIVA_MUST_HAVE must be set (a word)" in caught.value.message
+
+
+def test_a_model_level_error_is_fixed_text() -> None:
+    env = {"ROBOVIVA_COUNT": "7", "ROBOVIVA_MUST_HAVE": "w"}
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings(env, _Leaky)
+    assert caught.value.message == "_Leaky has an invalid combination of settings"
+
+
+def test_the_decoding_error_wording_is_pinned_to_the_locked_pydantic_settings() -> None:
+    """``_settings_error_problem`` reads the field name from the library's message."""
+    with pytest.raises(ConfigurationError) as caught:
+        load_settings({"ROBOVIVA_SECRET_LIST": "{broken", "ROBOVIVA_MUST_HAVE": "w"}, _Leaky)
+    assert (
+        caught.value.message == "ROBOVIVA_SECRET_LIST must be a JSON list of secrets, got <hidden>"
+    )
