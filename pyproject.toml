@@ -1,0 +1,118 @@
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "roboviva"
+version = "0.1.0.dev0"  # static; duplicated in src/roboviva/_version.py, a unit test asserts equality
+description = "Cycling cue sheets from navigation routes"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]  # TODO(M-fonts): add "src/roboviva/renderers/pdf/assets/fonts/licenses/*" with the fonts
+dependencies = [
+  "reportlab>=5.1,<6",
+  "pydantic>=2.12,<3",
+  "pydantic-settings>=2.10,<3",
+  "truststore>=0.10",
+]
+
+[project.optional-dependencies]
+server = ["fastapi>=0.115", "uvicorn>=0.34"]
+aws = ["boto3>=1.35"]
+
+# TODO(M11): [project.scripts] roboviva = "roboviva.adapters.cli:main" is added with the CLI adapter,
+# which is outside the core track.
+
+[dependency-groups]
+dev = [
+  "pytest>=8", "pytest-cov", "mypy>=1.18", "types-reportlab", "ruff", "import-linter",
+  "pypdf>=4", "hypothesis", "pip-audit", "moto[s3]", "fonttools", "pip-licenses",
+]
+
+[tool.uv]
+required-version = ">=0.9"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+# legacy/ is frozen Python 2, harness/ is its own (dependency-light) project, and ruff would
+# otherwise also reformat the code blocks in the architecture markdown.
+extend-exclude = ["legacy", "harness", "architecture", "docs", "*.md"]
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "PT", "C4", "S", "TID", "TC", "FA",
+          "PLW1514", "PLR0911", "PLR0912", "T20", "ANN", "D1"]
+ignore = ["D105", "D107"]
+
+[tool.ruff.lint.flake8-type-checking]
+# pydantic resolves field annotations at class creation: never move their imports under TYPE_CHECKING
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings", "roboviva._base.Model", "roboviva.settings.SettingsBase"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"reportlab".msg = "ReportLab may only be imported under roboviva.renderers.pdf"
+"PIL".msg = "Pillow is a ReportLab internal"
+"fastapi".msg = "server extra: adapters only"
+"starlette".msg = "server extra: adapters only"
+"uvicorn".msg = "server extra: adapters only"
+"boto3".msg = "aws extra: adapters only"
+"botocore".msg = "aws extra: adapters only"
+"pydantic_settings".msg = "only roboviva.settings may import pydantic-settings"
+
+[tool.ruff.lint.per-file-ignores]
+"src/roboviva/renderers/pdf/**" = ["TID251"]
+"src/roboviva/adapters/**" = ["TID251"]
+"src/roboviva/settings.py" = ["TID251"]
+"tests/**" = ["S101", "ANN", "D"]
+"tools/**" = ["T20"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
+files = ["src", "tests", "tools"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+markers = ["allow_network: the test may open non-loopback sockets (only the live tier)"]
+
+[tool.coverage.run]
+branch = true
+source = ["roboviva"]
+omit = ["src/roboviva/adapters/*", "src/roboviva/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 90
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "raise NotImplementedError", "@overload", "\\.\\.\\.$"]
+
+# import-linter contracts: the canonical copy is architecture/07-build-ci-and-security.md section 1.1 (D42).
+# import-linter fails on a module that does not exist, so M0 carries only the part of contract 4 that
+# the five existing modules can satisfy. Each milestone that adds a module named in 07 section 1.1
+# adds it here in the same commit, and restores the contracts it unlocks:
+#   1 "core is adapter-free", 2 "model and ports are leaves", "renderers do not reach back",
+#   3 "cli is isolated ...", 5 "lambda handler uses only the contract surface" (adapters track).
+# Contract 4's source_modules still to add: roboviva.adapters.cli._args, roboviva.errors,
+# roboviva.providers.hints (plus the ignore_imports line for errors -> problem); its forbidden
+# roboviva.* modules to add: _base, api, contract, model, problem, settings, services, pipeline,
+# sheet, renderers, templates, stores, net, providers.registry, providers.ridewithgps,
+# adapters.http, adapters.v1.
+[tool.importlinter]
+root_packages = ["roboviva"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "cli help path is lightweight"
+type = "forbidden"
+source_modules = ["roboviva._userdirs", "roboviva._version"]
+forbidden_modules = ["pydantic", "pydantic_core", "pydantic_settings", "reportlab", "PIL", "truststore"]
