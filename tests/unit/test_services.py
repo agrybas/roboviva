@@ -82,5 +82,7 @@ def test_services_are_immutable() -> None:
 
 
 def test_the_default_http_client_arrives_with_m4() -> None:
-    with pytest.raises(ModuleNotFoundError):
+    with pytest.raises(ConfigurationError, match="default HTTP client could not be loaded"):
         roboviva.net.default_http_client(Settings.from_env({}))
+    with pytest.raises(ConfigurationError):
+        Services.from_env({})  # adapters call this at startup: still a RobovivaError

@@ -14,15 +14,16 @@ from typing import TYPE_CHECKING, Any
 from roboviva._version import __version__
 
 if TYPE_CHECKING:
-    from roboviva.api import generate, resolve_source
+    from roboviva.api import generate
     from roboviva.contract import Request, Result
     from roboviva.errors import RobovivaError
+    from roboviva.providers.registry import resolve_source
     from roboviva.services import Services
 
 # Public name -> defining module, imported on first access.
 _LAZY_EXPORTS: dict[str, str] = {
     "generate": "roboviva.api",
-    "resolve_source": "roboviva.api",
+    "resolve_source": "roboviva.providers.registry",
     "Request": "roboviva.contract",
     "Result": "roboviva.contract",
     "RobovivaError": "roboviva.errors",

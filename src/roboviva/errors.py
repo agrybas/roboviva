@@ -39,9 +39,17 @@ __all__ = [
     "problem",
     "problem_from",
     "problem_json",
+    "safe_echo",
 ]
 
 _LAZY_PROBLEM_NAMES = frozenset({"Problem", "problem", "problem_from", "problem_json"})
+
+
+def safe_echo(text: str, limit: int = 40) -> str:
+    """``text`` shortened and made safe to put in a one-line message (``?`` if not printable)."""
+    if not text or not text.isprintable():
+        return "?"
+    return text if len(text) <= limit else text[:limit] + "..."
 
 
 class ErrorCode(StrEnum):

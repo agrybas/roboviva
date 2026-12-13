@@ -133,6 +133,14 @@ def _generate(request: Request, svc: Services) -> Result:
     outcome = provider.fetch(ref, validator=validator, ctx=ctx)
     if isinstance(outcome, Fetched) and validator and outcome.validator == validator:
         outcome = NotModified(validator=validator)  # hash-validator providers skip rendering too
+        emit(
+            Event(
+                stage=Stage.NOT_MODIFIED,
+                source=f"{ref.provider}/{ref.key}",
+                template=template.id,
+                detail={"validator": validator},
+            )
+        )
 
     if isinstance(outcome, NotModified):
         if validator is None:
@@ -236,7 +244,11 @@ def _stored_validator(svc: Services, akey: str, fingerprint: str) -> str | None:
         return None
     try:
         entry = svc.cache.get(akey)
-        if entry is not None and entry.fingerprint == fingerprint and svc.blobs.stat(akey):
+        if (
+            entry is not None
+            and entry.fingerprint == fingerprint
+            and svc.blobs.stat(akey) is not None
+        ):
             return entry.validator
     except Exception:
         log.warning("cache read failed for %s; treating it as a miss", akey, exc_info=True)
@@ -256,12 +268,17 @@ def _unchanged(
     if svc.blobs is None:
         raise InternalError(_INTERNAL_MESSAGE, detail="not-modified without a stored artifact")
     try:
-        info = svc.blobs.stat(akey)  # always re-stat: deletion races
-        data = svc.blobs.get(akey) if request.delivery is Delivery.BYTES else None
+        if request.delivery is Delivery.BYTES:
+            data = svc.blobs.get(akey)  # None means the blob vanished since the trust check
+            size = None if data is None else len(data)
+        else:
+            data = None
+            info = svc.blobs.stat(akey)  # a 302 must not point at a deleted object: re-stat
+            size = None if info is None else info.size
     except Exception:
         log.warning("blob read failed for %s; refetching", akey, exc_info=True)
         return None
-    if info is None or (request.delivery is Delivery.BYTES and data is None):
+    if size is None:
         return None
     return Result(
         source=ref,
@@ -273,7 +290,7 @@ def _unchanged(
         artifact=Artifact(
             key=akey,
             content_type=renderer.content_type,
-            size=info.size,
+            size=size,
             url=svc.blobs.url_for(akey),
         ),
         validator=validator,

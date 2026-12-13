@@ -5,14 +5,15 @@
 import importlib
 from typing import Self
 
-from roboviva.errors import ConfigurationError, InvalidRequest
+from roboviva.errors import ConfigurationError, InvalidRequest, safe_echo
 from roboviva.templates.base import Template
 
 __all__ = ["TemplateRegistry"]
 
 # template id -> "module:ATTRIBUTE" naming a Template instance. Read at call time, never copied at
-# import, so a test that patches an entry takes effect. `classic` arrives with M6.
-_BUILTIN: dict[str, str] = {}
+# import, so a test that patches an entry takes effect. The module arrives with M6; until then
+# resolving `classic` is a ConfigurationError, like any built-in that cannot be loaded.
+_BUILTIN: dict[str, str] = {"classic": "roboviva.templates.classic:CLASSIC"}
 
 
 class TemplateRegistry:
@@ -28,7 +29,10 @@ class TemplateRegistry:
         return cls()
 
     def register(self, template: Template) -> None:
-        """Add a template (tests and embedders); a duplicate id is a ``ConfigurationError``."""
+        """Add a template (tests and embedders); a duplicate id is a ``ConfigurationError``.
+
+        Registries are configured before they are shared between threads.
+        """
         if template.id in self.ids():
             raise ConfigurationError(f"template '{template.id}' is already registered")
         self._registered[template.id] = template
@@ -44,7 +48,7 @@ class TemplateRegistry:
         spec = _BUILTIN.get(template_id)
         if spec is None:
             raise InvalidRequest(
-                f"unknown template '{_shown(template_id)}'; available: {', '.join(self.ids())}"
+                f"unknown template '{safe_echo(template_id)}'; available: {', '.join(self.ids())}"
             )
         loaded = self._loaded.get(template_id)
         if loaded is None:
@@ -65,7 +69,3 @@ def _load(template_id: str, spec: str) -> Template:
             f"template '{template_id}' is not a template with that id", detail=spec
         )
     return value
-
-
-def _shown(text: str) -> str:
-    return text[:40] if text.isprintable() else "?"

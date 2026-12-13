@@ -28,5 +28,7 @@ def artifact_key(provider: str, key: str, ext: str, *, template: str = DEFAULT_T
     The unqualified key belongs to ``classic`` permanently, so legacy ``/pdfs/<id>.pdf`` URLs and
     stored blobs stay valid.
     """
+    if "." in key or "." in ext:
+        raise ValueError("invalid artifact key")  # a dot would let two keys collide
     stem = key if template == DEFAULT_TEMPLATE_ID else f"{key}.{template}"
     return validate_key(f"{provider}/{stem}.{ext}")

@@ -10,15 +10,13 @@ import importlib
 from collections.abc import Iterator
 from typing import Self
 
-from roboviva.contract import SourceRef
-from roboviva.errors import ConfigurationError, InvalidSource
+from roboviva.contract import SourceRef, normalize_source
+from roboviva.errors import ConfigurationError, InvalidRequest, InvalidSource, safe_echo
 from roboviva.providers import hints
 from roboviva.providers.base import Access, Provider
 from roboviva.providers.hints import source_help
 
 __all__ = ["ProviderRegistry", "resolve_source", "source_help"]
-
-_MAX_ECHOED_SOURCE = 64
 
 
 class ProviderRegistry:
@@ -34,7 +32,10 @@ class ProviderRegistry:
         return cls()
 
     def register(self, provider: Provider) -> None:
-        """Add a provider (tests and embedders); a duplicate name is a ``ConfigurationError``."""
+        """Add a provider (tests and embedders); a duplicate name is a ``ConfigurationError``.
+
+        Registries are configured before they are shared between threads.
+        """
         if provider.name in hints.BUILTIN or provider.name in self._registered:
             raise ConfigurationError(f"provider '{provider.name}' is already registered")
         self._registered[provider.name] = provider
@@ -65,6 +66,10 @@ class ProviderRegistry:
         ``Access.LOCAL`` providers are skipped unless ``allow_local``, so a file path submitted
         over HTTP is ``invalid_source``, never a configuration error.
         """
+        try:
+            source = normalize_source(source)
+        except ValueError as exc:
+            raise InvalidRequest(str(exc)) from exc
         for provider in self._providers():
             if provider.access is Access.LOCAL and not allow_local:
                 continue
@@ -75,10 +80,7 @@ class ProviderRegistry:
         phrases += [
             p.hint for p in self._registered.values() if allow_local or p.access is not Access.LOCAL
         ]
-        shown = source if source.isprintable() else "?"
-        if len(shown) > _MAX_ECHOED_SOURCE:
-            shown = shown[:_MAX_ECHOED_SOURCE] + "..."
-        raise InvalidSource(f"'{shown}' is not {' or '.join(phrases)}")
+        raise InvalidSource(f"'{safe_echo(source, 64)}' is not {' or '.join(phrases)}")
 
     def get(self, name: str) -> Provider:
         """The provider registered under ``name``."""

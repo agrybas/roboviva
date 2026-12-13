@@ -79,9 +79,14 @@ class TestProviderRegistry:
         with pytest.raises(InvalidSource) as caught:
             registry.resolve("x" * 500, allow_local=False)
         assert len(caught.value.message) < 120
-        with pytest.raises(InvalidSource) as caught:
-            registry.resolve("a\x00b", allow_local=False)
-        assert "\x00" not in caught.value.message
+
+    def test_resolve_normalises_the_source_like_request(self) -> None:
+        registry = ProviderRegistry.default()
+        registry.register(FakeProvider())
+        assert registry.resolve("  fake:1 \n", allow_local=False)[1].key == "1"
+        for bad in ("a\x00b", "", "  ", "1" * 2049):
+            with pytest.raises(InvalidRequest):
+                registry.resolve(bad, allow_local=False)
 
     def test_provider_that_looks_like_mine_but_invalid_propagates(self) -> None:
         registry = ProviderRegistry.default()
@@ -177,6 +182,15 @@ class TestRendererRegistry:
         registry.register(renderer)
         assert registry.get("txt") is renderer
         assert registry.names() == ["txt"]
+
+    def test_a_renderer_whose_name_differs_from_its_key_is_a_configuration_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setitem(
+            renderers_module._BUILTIN, "html", "roboviva_testing.fakes:FakeRenderer"
+        )
+        with pytest.raises(ConfigurationError, match="renderer 'html' is not a renderer"):
+            RendererRegistry.default().get("html")
 
     def test_unknown_format_names_the_available_ones(self) -> None:
         registry = RendererRegistry.default()

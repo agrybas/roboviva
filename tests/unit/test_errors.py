@@ -178,3 +178,13 @@ def test_touching_problem_loads_pydantic() -> None:
     loaded = _modules_after("from roboviva.errors import problem_from")
     assert "roboviva.problem" in loaded
     assert "pydantic" in loaded
+
+
+def test_safe_echo() -> None:
+    from roboviva.errors import safe_echo
+
+    assert safe_echo("abc") == "abc"
+    assert safe_echo("x" * 50) == "x" * 40 + "..."
+    assert safe_echo("x" * 50, 5) == "xxxxx..."
+    assert safe_echo("a\nb") == "?"
+    assert safe_echo("") == "?"

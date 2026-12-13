@@ -865,10 +865,10 @@ Notes:
 * **Unchanged ETag skips rendering entirely** (harness `test_unchanged_etag_skips_rendering_entirely`): with scripted 304, the render counter does not move.
 * Cache requires **both** `cache` and `blobs`; stateless library/CLI default to neither; `--cache` wires the FS stores.
 * A fingerprint mismatch (new release, new renderer revision) is a miss and **no `If-None-Match` is sent** (a 304 would resurrect a stale artifact).
-* `cache.get` then `blobs.stat` costs two HEADs on S3: accepted and documented; no combined-store special case.
+* `cache.get` then `blobs.stat` costs two HEADs on S3: accepted and documented; no combined-store special case. An `UNCHANGED` result with `delivery=REFERENCE` re-stats the blob after the provider round trip (a third HEAD) so a 302 never points at a deleted object; with `BYTES` the `blobs.get` itself detects a vanished blob.
 * Concurrency (D27): no cross-request locks except the render lock inside `PdfRenderer`. Concurrent misses may render twice; output is deterministic and writes atomic, so last-writer-wins is harmless.
 * **Exceptions:** `generate` and every core `except` that wraps or swallows catch `Exception`, never `BaseException` (D34): `KeyboardInterrupt` and `SystemExit` propagate unchanged, and the render lock and `atomic_write` release via `with`/`finally`. Unit test: an `on_event` callback raising `KeyboardInterrupt` mid-fetch propagates. An `Exception` raised by an `on_event` callback is wrapped as `InternalError` like any other unexpected error.
-* **Events** (`Services.on_event`, `roboviva.events.Event(stage, source, detail)`; `source` always set; never secrets, URLs or query strings). Fixed detail schema (D33):
+* **Events** (`Services.on_event`, `roboviva.events.Event(stage, source, detail, template=None)` (`template` is the template id on the render and warning events); `source` always set; never secrets, URLs or query strings). Fixed detail schema (D33):
 
 | Stage | Detail keys |
 |---|---|

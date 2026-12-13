@@ -66,9 +66,11 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseS
 "src/roboviva/renderers/pdf/**" = ["TID251"]
 "src/roboviva/adapters/**" = ["TID251"]
 "src/roboviva/settings.py" = ["TID251"]
-# annotations in tests are not import-cost sensitive; tests run trusted subprocesses and look at
-# pydantic-settings internals
-"tests/**" = ["S101", "S603", "ANN", "D", "TC", "TID251"]
+# annotations in tests are not import-cost sensitive; tests run trusted subprocesses
+"tests/**" = ["S101", "S603", "ANN", "D", "TC"]
+# the tests that look at pydantic-settings itself
+"tests/unit/test_settings.py" = ["TID251"]
+"tests/unit/test_language_level.py" = ["TID251"]
 "tools/**" = ["T20"]
 
 [tool.mypy]

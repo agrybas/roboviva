@@ -4,6 +4,7 @@
 
 import importlib
 
+from roboviva.errors import ConfigurationError
 from roboviva.ports import HttpClient
 from roboviva.settings import Settings
 
@@ -19,8 +20,13 @@ def default_http_client(settings: Settings) -> HttpClient:
     level, so ``roboviva.net`` stays cheap to import.
 
     TODO(M4): ``net/urllib_client.py`` lands with the RideWithGPS fetch; until then this raises
-    ``ModuleNotFoundError``.
+    ``ConfigurationError``.
     """
-    module = importlib.import_module("roboviva.net.urllib_client")
-    client: HttpClient = module.UrllibHttpClient(settings)
+    try:
+        module = importlib.import_module("roboviva.net.urllib_client")
+        client: HttpClient = module.UrllibHttpClient(settings)
+    except ImportError as exc:
+        raise ConfigurationError(
+            "the default HTTP client could not be loaded", detail=str(exc)
+        ) from exc
     return client

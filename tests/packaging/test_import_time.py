@@ -65,6 +65,12 @@ def test_generate_loads_pydantic_and_not_reportlab() -> None:
     assert _loaded(modules, ("reportlab", "PIL", "fastapi", "boto3", "urllib.request")) == []
 
 
+def test_resolve_source_does_not_load_the_generate_path() -> None:
+    modules = _modules_after("import roboviva; roboviva.resolve_source")
+    assert "roboviva.api" not in modules
+    assert "roboviva.sheet.builder" not in modules
+
+
 def test_request_loads_pydantic_through_the_lazy_export() -> None:
     modules = _modules_after("import roboviva; roboviva.Request")
     assert "pydantic" in modules

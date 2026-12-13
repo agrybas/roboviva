@@ -126,6 +126,16 @@ class TestFromParams:
         with pytest.raises(InvalidRequest, match="'source' is required"):
             Request.from_params({})
 
+    @pytest.mark.parametrize("fmt", ["x" * 100000, "PDF\n", "pdf\n", "a b", "-pdf", "é"])
+    def test_a_hostile_format_is_rejected(self, fmt: str) -> None:
+        with pytest.raises(InvalidRequest, match="format must be"):
+            Request.from_params({"source": ["1"], "format": [fmt]})
+
+    @pytest.mark.parametrize("params", [{"source": "5"}, {"source": "54"}, {"source": b"54"}])
+    def test_a_bare_string_value_is_a_programming_error(self, params: dict[str, object]) -> None:
+        with pytest.raises(TypeError, match="sequence of values"):
+            Request.from_params(params)  # type: ignore[arg-type]
+
     def test_overlong_source_is_rejected(self) -> None:
         with pytest.raises(InvalidRequest, match="at most 2048"):
             Request.from_params({"source": ["1" * 2049]})
@@ -135,6 +145,12 @@ class TestFromParams:
             Request.from_params({"source": ["1"], "x" * 500 + "\n": ["1"]})
         assert len(caught.value.message) < 100
         assert "\n" not in caught.value.message
+
+
+def test_the_schema_documents_the_limits() -> None:
+    props = Request.model_json_schema()["properties"]
+    assert props["source"]["maxLength"] == 2048
+    assert props["template"]["pattern"] == props["format"]["pattern"]
 
 
 def test_request_schema_documents_the_optional_template_default() -> None:

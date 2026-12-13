@@ -50,3 +50,10 @@ def test_artifact_key_validates_its_result() -> None:
         artifact_key("fake", "../x", "pdf")
     with pytest.raises(ValueError, match="invalid artifact key"):
         artifact_key("Fake", "1", "pdf")
+
+
+def test_a_dot_in_the_key_or_extension_cannot_make_two_keys_collide() -> None:
+    with pytest.raises(ValueError, match="invalid artifact key"):
+        artifact_key("p", "1.fake-a4", "pdf")
+    with pytest.raises(ValueError, match="invalid artifact key"):
+        artifact_key("p", "1", "tar.gz")

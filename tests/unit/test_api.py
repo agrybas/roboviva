@@ -205,8 +205,10 @@ class TestUnchanged:
         providers.register(Ignoring())
         svc = dataclasses.replace(world.svc, providers=providers)
         generate(_request(), svc)
+        world.events.clear()
         result = generate(_request(), svc)
         assert result.outcome is Outcome.UNCHANGED  # hash-validator providers skip rendering too
+        assert Stage.NOT_MODIFIED in _stages(world)
         assert world.renderer.calls == 1
 
     def test_a_blob_that_vanishes_between_stat_and_get_refetches_unconditionally(
@@ -565,7 +567,7 @@ class TestDefaultServices:
         assert len(built) == 1
 
     def test_the_default_http_client_arrives_with_m4(self, no_builtins: None) -> None:
-        with pytest.raises(InternalError):  # ModuleNotFoundError, wrapped; see net/__init__
+        with pytest.raises(ConfigurationError, match="default HTTP client could not be loaded"):
             generate(_request())
 
 
@@ -605,3 +607,17 @@ def test_the_clock_is_the_source_of_stored_at(world: World) -> None:
     stat = world.blobs.stat("fake/1.pdf")
     assert stat is not None
     assert stat.stored_at == 42.5
+
+
+def test_generate_is_thread_safe_over_shared_stores(world: World) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    sources = [f"fake:{n % 3}" for n in range(24)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda s: generate(_request(s), world.svc), sources))
+    assert all(r.data == b"%PDF-1.4 stub\n%%EOF\n" for r in results)
+    for n in range(3):
+        entry = world.cache.get(f"fake/{n}.pdf")
+        assert entry is not None
+        assert entry.validator == "v1"
+        assert world.blobs.stat(f"fake/{n}.pdf") is not None

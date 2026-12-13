@@ -5,7 +5,7 @@
 import importlib
 from typing import Self
 
-from roboviva.errors import ConfigurationError, InvalidRequest
+from roboviva.errors import ConfigurationError, InvalidRequest, safe_echo
 from roboviva.renderers.base import Renderer
 
 __all__ = ["RendererRegistry"]
@@ -28,7 +28,10 @@ class RendererRegistry:
         return cls()
 
     def register(self, renderer: Renderer) -> None:
-        """Add a renderer (tests and embedders); a duplicate name is a ``ConfigurationError``."""
+        """Add a renderer (tests and embedders); a duplicate name is a ``ConfigurationError``.
+
+        Registries are configured before they are shared between threads.
+        """
         if renderer.name in self.names():
             raise ConfigurationError(f"renderer '{renderer.name}' is already registered")
         self._registered[renderer.name] = renderer
@@ -43,8 +46,9 @@ class RendererRegistry:
             return self._registered[name]
         spec = _BUILTIN.get(name)
         if spec is None:
-            shown = name[:40] if name.isprintable() else "?"
-            raise InvalidRequest(f"unknown format '{shown}'; available: {', '.join(self.names())}")
+            raise InvalidRequest(
+                f"unknown format '{safe_echo(name)}'; available: {', '.join(self.names())}"
+            )
         loaded = self._loaded.get(name)
         if loaded is None:
             loaded = self._loaded[name] = _load(name, spec)
@@ -59,4 +63,6 @@ def _load(name: str, spec: str) -> Renderer:
         raise ConfigurationError(
             f"renderer '{name}' could not be loaded", detail=f"{spec}: {exc}"
         ) from exc
+    if renderer.name != name:
+        raise ConfigurationError(f"renderer '{name}' is not a renderer with that name", detail=spec)
     return renderer

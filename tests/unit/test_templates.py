@@ -127,9 +127,19 @@ class TestModel:
             PAGE_SIZES_PT["x"] = (1.0, 1.0)  # type: ignore[index]
 
 
+class TestBuiltinSpec:
+    def test_classic_is_the_one_built_in_spec(self) -> None:
+        assert registry_module._BUILTIN == {"classic": "roboviva.templates.classic:CLASSIC"}
+
+    def test_until_m6_classic_is_a_configuration_error_not_a_bad_request(self) -> None:
+        # TODO(M6): templates/classic.py exists then, and this test is replaced by "classic loads".
+        with pytest.raises(ConfigurationError, match="template 'classic' could not be loaded"):
+            TemplateRegistry.default().get("classic")
+
+
+@pytest.mark.usefixtures("no_builtins")
 class TestRegistry:
-    def test_a_registry_starts_empty_while_no_template_is_built_in(self) -> None:
-        assert registry_module._BUILTIN == {}  # classic arrives with M6
+    def test_a_registry_starts_empty_without_built_ins(self) -> None:
         assert TemplateRegistry.default().ids() == []
 
     def test_register_and_get(self) -> None:
