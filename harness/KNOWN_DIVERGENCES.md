@@ -107,15 +107,19 @@ Not in the cue sheet contract, and not tested:
 
 ### A string route id is rejected, even by the debug text
 
-**Legacy:** `Route.__init__` stored `route_id` unvalidated, so `repr(Route)` of a route with the
-string id `"6260667"` printed it; only the later header (`latex._makeHeader`) failed on it.
+**Status: pending human decision** (not on an accepted list; 06 section 3.4 plans no model-step
+divergence). The strict xfail stays until the owner rules.
+
+**Legacy:** `Route.__init__` stored `route_id` unvalidated, so a `Route` with the string id
+`"6260667"` could be built and used by everything except the header (`latex._makeHeader`), and
+`repr(Route)` printed it.
 **Rewrite:** `Route` validates `id` when it is built (an `int` or `None`; a `str` or `bool` raises a
-plain `TypeError`), so the failure moves from rendering to construction and the debug text of such a
-route does not exist.
-**Why:** the specification pins the `TypeError` for the string-id golden of `cue_sheet` and
-`render_pdf` (02 section 2.3); the one parity test that only formats the route cannot keep passing
-without accepting the bad id.
-**Affects:** nobody observable; the debug text is not a public interface.
+plain `TypeError`), for every operation. The failure moves from rendering to construction.
+**Why:** 02 section 2.3, D23 and the M1 exit criterion require the `TypeError`; the
+`cue_sheet` and `render_pdf` string-id goldens already expect it. The parity test that only formats
+the route is the one place that shows the difference.
+**Affects:** library callers that build such a route without rendering it, and anything that logs
+the route's text (the repr is printed by the CLI and error paths in legacy).
 **Tests:** test_cue_model.py::test_route_repr[string_id].
 
 <!--

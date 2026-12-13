@@ -23,6 +23,7 @@ except ImportError as exc:  # pragma: no cover - environment error
         "uv build && uv pip install dist/roboviva-*.whl (see harness/README.md)"
     ) from exc
 
+
 class Ops:
     """One method per harness operation; public methods are the operation names."""
 

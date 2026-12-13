@@ -80,6 +80,7 @@ jobs:
       - name: Core-owned harness files (outside the default ruff scope)
         run: uv run ruff check --config 'lint.select=["E","F","W","I","UP","B"]' harness/tests/new_backend.py harness/tests/divergences.py
       - run: uv run ruff format --check
+      - run: uv run ruff format --check harness/tests/new_backend.py harness/tests/divergences.py
 
   types:
     # Runs on the 3.14 pin interpreter; mypy itself type-checks at the 3.12 floor (pyproject).

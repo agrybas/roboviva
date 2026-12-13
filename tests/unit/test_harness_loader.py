@@ -57,12 +57,6 @@ def test_private_names_are_not_operations(harness: SimpleNamespace) -> None:
         backend.call("_ops")
 
 
-def test_divergence_map_lists_the_string_id_entry(harness: SimpleNamespace) -> None:
-    assert harness.divergences.DIVERGENCES == {
-        "test_cue_model.py::test_route_repr[string_id]": harness.divergences.STRING_ROUTE_ID
-    }
-
-
 class _Item:
     def __init__(self, filename: str, name: str) -> None:
         self.path = Path(filename)

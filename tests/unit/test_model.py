@@ -208,8 +208,8 @@ def test_entry_repr_stays_the_pydantic_default() -> None:
 def test_route_str() -> None:
     route = _route(
         name="Test Route",
-        elevation_gain_ft=1000,
-        length_mi=1,
+        elevation_gain_ft=1000.0,
+        length_mi=1.0,
         id=456,
         entries=[_entry(instruction="", description="Start of route", absolute_distance=0)],
     )

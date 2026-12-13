@@ -116,7 +116,7 @@ exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:", "raise NotImp
 # `roboviva.adapters` (its package arrives with the first adapter) and is still to add.
 # Contract 4's source_modules still to add: roboviva.adapters.cli._args, roboviva.errors,
 # roboviva.providers.hints (plus the ignore_imports line for errors -> problem); its forbidden
-# roboviva.* modules to add: _base, api, contract, model, problem, settings, services, pipeline,
+# roboviva.* modules to add: api, contract, problem, settings, services,
 # sheet, renderers, templates, stores, net, providers.registry, providers.ridewithgps,
 # adapters.http, adapters.v1.
 [tool.importlinter]
