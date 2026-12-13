@@ -18,9 +18,6 @@ def default_http_client(settings: Settings) -> HttpClient:
     ``from ... import`` binding, so a subprocess ``sitecustomize`` shim can replace this one
     attribute. It is the sole test seam. The urllib client is imported here, not at module
     level, so ``roboviva.net`` stays cheap to import.
-
-    TODO(M4): ``net/urllib_client.py`` lands with the RideWithGPS fetch; until then this raises
-    ``ConfigurationError``.
     """
     try:
         module = importlib.import_module("roboviva.net.urllib_client")

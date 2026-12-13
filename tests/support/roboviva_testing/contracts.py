@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -45,6 +46,12 @@ __all__ = [
     "RendererContract",
     "TemplateContract",
 ]
+
+
+def _host_of(url: str) -> frozenset[str]:
+    """The allow-list that admits exactly the host of ``url``."""
+    return frozenset({urlsplit(url).hostname or ""})
+
 
 _ENTRY = CacheEntry(validator='W/"abc"', stored_at=1.0, fingerprint="0.1:pdf:1:classic:1")
 
@@ -146,12 +153,12 @@ class HttpClientContract(ABC):
     @pytest.mark.parametrize("status", [200, 304, 404, 500])
     def test_every_status_is_returned_not_raised(self, status: int) -> None:
         client, url = self.make_client(status, {"ETag": '"abc"'}, b"body")
-        response = client.get(HttpRequest(url=url, allowed_hosts=frozenset({"example.test"})))
+        response = client.get(HttpRequest(url=url, allowed_hosts=_host_of(url)))
         assert response.status == status
 
     def test_header_keys_are_lower_cased(self) -> None:
         client, url = self.make_client(200, {"ETag": '"abc"', "X-Thing": "1"}, b"")
-        response = client.get(HttpRequest(url=url, allowed_hosts=frozenset({"example.test"})))
+        response = client.get(HttpRequest(url=url, allowed_hosts=_host_of(url)))
         assert response.header("ETag") == '"abc"'
         assert all(key == key.lower() for key in response.headers)
 

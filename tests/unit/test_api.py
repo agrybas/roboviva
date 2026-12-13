@@ -3,6 +3,7 @@
 """``generate``: every branch of the algorithm of 02 section 6.3, against the fakes."""
 
 import dataclasses
+import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -566,7 +567,10 @@ class TestDefaultServices:
         assert result.outcome is Outcome.RENDERED
         assert len(built) == 1
 
-    def test_the_default_http_client_arrives_with_m4(self, no_builtins: None) -> None:
+    def test_an_unloadable_default_http_client_is_a_configuration_error(
+        self, no_builtins: None, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setitem(sys.modules, "roboviva.net.urllib_client", None)
         with pytest.raises(ConfigurationError, match="default HTTP client could not be loaded"):
             generate(_request())
 

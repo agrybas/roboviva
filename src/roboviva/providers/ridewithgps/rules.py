@@ -17,6 +17,7 @@ from roboviva.model import Color, Entry, Instruction, Modifier
 from roboviva.pipeline.colors import color_from_instruction
 
 __all__ = [
+    "QUICK_THRESHOLD_MI",
     "RwgpsPoint",
     "clean_description",
     "map_instruction",

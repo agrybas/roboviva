@@ -3,6 +3,7 @@
 """Services: from_env, the call-time HTTP client seam, immutability."""
 
 import dataclasses
+import sys
 
 import pytest
 from roboviva_testing.fakes import FakeClock
@@ -10,6 +11,7 @@ from roboviva_testing.scripted_http import ScriptedHttpClient
 
 import roboviva.net
 from roboviva.errors import ConfigurationError
+from roboviva.net.urllib_client import UrllibHttpClient
 from roboviva.providers.registry import ProviderRegistry
 from roboviva.services import Services
 from roboviva.settings import Settings
@@ -81,7 +83,15 @@ def test_services_are_immutable() -> None:
     assert dataclasses.replace(svc, allow_local_sources=True).allow_local_sources
 
 
-def test_the_default_http_client_arrives_with_m4() -> None:
+def test_the_default_http_client_is_the_urllib_client() -> None:
+    assert isinstance(roboviva.net.default_http_client(Settings.from_env({})), UrllibHttpClient)
+    assert isinstance(Services.from_env({}).http, UrllibHttpClient)
+
+
+def test_an_unloadable_default_client_is_a_configuration_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "roboviva.net.urllib_client", None)  # import fails
     with pytest.raises(ConfigurationError, match="default HTTP client could not be loaded"):
         roboviva.net.default_http_client(Settings.from_env({}))
     with pytest.raises(ConfigurationError):

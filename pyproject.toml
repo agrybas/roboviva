@@ -146,3 +146,18 @@ name = "renderers do not reach back"
 type = "forbidden"
 source_modules = ["roboviva.renderers"]
 forbidden_modules = ["roboviva.pipeline", "roboviva.providers"]
+
+[[tool.importlinter.contracts]]
+name = "providers see the ports, not their implementations"
+type = "forbidden"
+source_modules = ["roboviva.providers"]
+forbidden_modules = ["roboviva.net", "roboviva.stores", "roboviva.sheet", "roboviva.renderers",
+                     "roboviva.templates", "roboviva.api", "roboviva.services"]
+
+[[tool.importlinter.contracts]]
+name = "the net client is a leaf"
+type = "forbidden"
+source_modules = ["roboviva.net"]
+forbidden_modules = ["roboviva.providers", "roboviva.pipeline", "roboviva.sheet", "roboviva.model",
+                     "roboviva.renderers", "roboviva.templates", "roboviva.stores", "roboviva.api",
+                     "roboviva.services"]
