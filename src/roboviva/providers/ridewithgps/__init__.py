@@ -1,3 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Roboviva contributors
-"""The RideWithGPS provider (the text rules now; fetch and parse arrive with M4)."""
+"""The RideWithGPS provider: source matching, fetch and parsing, and the text rules."""
+
+from roboviva.providers.ridewithgps.provider import RideWithGpsProvider
+
+__all__ = ["RideWithGpsProvider"]
