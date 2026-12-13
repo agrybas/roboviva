@@ -27,7 +27,7 @@ aws = ["boto3>=1.35"]
 [dependency-groups]
 dev = [
   "pytest>=8", "pytest-cov", "mypy>=1.18", "types-reportlab", "ruff", "import-linter",
-  "pypdf>=4", "hypothesis", "pip-audit", "moto[s3]", "fonttools", "pip-licenses",
+  "pypdf>=4", "hypothesis", "pip-audit", "moto[s3]", "fonttools", "pip-licenses", "twine",
 ]
 
 [tool.uv]

@@ -47,19 +47,22 @@ def _apply_divergences(config, items):
     """
     if config.getoption("--sut") != "new":
         return
+    # Keys may carry a directory prefix ("tests/test_x.py::..."); only the file name counts.
+    divergences = {k.rsplit("/", 1)[-1]: v for k, v in DIVERGENCES.items()}
     keys = set()
     for item in items:
         key = "%s::%s" % (item.path.name, item.name)  # item.name includes [param id]
         keys.add(key)
-        anchor = DIVERGENCES.get(key)
+        anchor = divergences.get(key)
         if anchor:
             item.add_marker(pytest.mark.xfail(strict=True, reason="see %s" % anchor))
-    # A stale entry must not linger. A narrowed run (-k, -m, or explicit paths) legitimately
-    # collects less, so those only check entries for the files they did collect.
-    unknown = set(DIVERGENCES) - keys
+    # A stale entry must not linger. A run narrowed by -k, -m or explicit paths legitimately
+    # collects less, so those only check entries for the files they did collect. A plain run
+    # (testpaths from pytest.ini) is a full run.
+    unknown = set(divergences) - keys
     if config.getoption("-k") or config.getoption("-m"):
         return
-    if config.args:
+    if config.args_source is pytest.Config.ArgsSource.ARGS:
         files = {item.path.name for item in items}
         unknown = {k for k in unknown if k.split("::")[0] in files}
     if unknown:

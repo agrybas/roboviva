@@ -6,16 +6,25 @@ from __future__ import annotations
 
 import contextlib
 import os
+import secrets
 import stat
-import tempfile
 from pathlib import Path
 
 
-def _current_umask() -> int:
-    """Return the process umask (the only portable way to read it is to set it)."""
-    mask = os.umask(0)
-    os.umask(mask)
-    return mask
+def _create_temp(folder: Path, name: str) -> tuple[int, str]:
+    """Create a fresh hidden temp file in ``folder`` and return its descriptor and path.
+
+    The file is created with ``O_EXCL`` and mode 0o666 so the kernel applies the umask; the
+    process-wide umask is never read or changed (that would race with other threads).
+    """
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    flags |= getattr(os, "O_BINARY", 0) | getattr(os, "O_CLOEXEC", 0)
+    while True:
+        tmp = os.path.join(folder, f".{name}.roboviva-{secrets.token_hex(6)}.tmp")
+        try:
+            return os.open(tmp, flags, 0o666), tmp
+        except FileExistsError:
+            continue
 
 
 def atomic_write(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> None:
@@ -45,22 +54,20 @@ def atomic_write(path: str | os.PathLike[str], data: bytes, *, mode: int | None 
     if existing is not None and stat.S_ISDIR(existing.st_mode):
         raise IsADirectoryError(f"{target} is a directory")
 
-    if mode is not None:
-        final_mode = mode
-    elif existing is not None and stat.S_ISREG(existing.st_mode):
-        final_mode = stat.S_IMODE(existing.st_mode)
-    else:
-        final_mode = 0o666 & ~_current_umask()
+    # None means "leave what the kernel gave a new file (0o666 & ~umask)".
+    final_mode = mode
+    if final_mode is None and existing is not None and stat.S_ISREG(existing.st_mode):
+        # permission bits only: setuid/setgid/sticky are not carried onto new content
+        final_mode = stat.S_IMODE(existing.st_mode) & 0o777
 
-    fd, tmp_name = tempfile.mkstemp(
-        dir=target.parent, prefix=f".{target.name}.roboviva-", suffix=".tmp"
-    )
+    fd, tmp_name = _create_temp(target.parent, target.name)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.chmod(tmp_name, final_mode)
+        if final_mode is not None:
+            os.chmod(tmp_name, final_mode)
         os.replace(tmp_name, target)
     except BaseException:
         with contextlib.suppress(OSError):

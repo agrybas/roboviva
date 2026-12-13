@@ -79,6 +79,17 @@ def test_pin_checks_image_patch_and_other_files(tmp_path: Path) -> None:
     assert mod.check(tmp_path, None) == []
 
 
+def test_pin_ci_must_use_the_file_outside_comments(tmp_path: Path) -> None:
+    mod = _load("check_python_pin")
+    _write_pin_repo(tmp_path, "3.14.11")
+    ci = tmp_path / ".github" / "workflows" / "ci.yml"
+    ci.parent.mkdir(parents=True)
+    ci.write_text("# reads .python-version\njobs: {}\n", encoding="utf-8")
+    assert any("ci.yml" in p for p in mod.check(tmp_path, None))
+    ci.write_text("run: cat .python-version\n", encoding="utf-8")
+    assert mod.check(tmp_path, None) == []
+
+
 def test_pin_repository_is_consistent() -> None:
     assert _load("check_python_pin").main([]) == 0
 

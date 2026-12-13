@@ -72,9 +72,17 @@ class _Item:
 
 
 class _Config:
-    def __init__(self, sut: str, *, k: str = "", m: str = "", args: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self, sut: str, *, k: str = "", m: str = "", args: tuple[str, ...] = ("tests",)
+    ) -> None:
         self._options = {"--sut": sut, "-k": k, "-m": m}
         self.args = list(args)
+        # A plain `pytest` run takes its arguments from testpaths in pytest.ini.
+        self.args_source = (
+            pytest.Config.ArgsSource.TESTPATHS
+            if args == ("tests",)
+            else pytest.Config.ArgsSource.ARGS
+        )
 
     def getoption(self, name: str) -> str:
         return self._options[name]
@@ -106,6 +114,23 @@ def test_hook_is_inert_under_legacy(divergence_map: ModuleType) -> None:
 def test_stale_entry_is_a_usage_error_on_a_full_run(divergence_map: ModuleType) -> None:
     with pytest.raises(pytest.UsageError, match=r"test_a\.py::test_x\[p\]"):
         divergence_map._apply_divergences(_Config("new"), [_Item("test_a.py", "other")])
+
+
+def test_stale_entry_for_an_uncollected_file_fails_a_full_run(
+    harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(harness.conftest.DIVERGENCES, "test_no_such_file.py::test_x", "K.md#a")
+    with pytest.raises(pytest.UsageError, match="test_no_such_file"):
+        harness.conftest._apply_divergences(_Config("new"), [_Item("test_a.py", "t")])
+
+
+def test_directory_prefix_in_a_key_is_normalised(
+    harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(harness.conftest.DIVERGENCES, "tests/test_a.py::t", "K.md#a")
+    item = _Item("test_a.py", "t")
+    harness.conftest._apply_divergences(_Config("new"), [item])
+    assert len(item.markers) == 1
 
 
 def test_stale_check_skipped_for_narrowed_runs(divergence_map: ModuleType) -> None:

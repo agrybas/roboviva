@@ -2,7 +2,8 @@
 # Copyright (C) 2026 Roboviva contributors
 """Per-user directories (stdlib only, no pydantic: it is on the ``--help`` path).
 
-The three branches return the same paths ``platformdirs`` would for an app without an author.
+The three branches return the paths ``platformdirs`` returns with ``appauthor=False``
+(05-cli.md section 7).
 """
 
 from __future__ import annotations

@@ -60,6 +60,30 @@ def test_new_file_mode_follows_umask(tmp_path: Path) -> None:
 
 
 @posix_only
+def test_umask_is_never_touched(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def forbidden(mask: int) -> int:
+        raise AssertionError("os.umask must not be called (it is process-wide)")
+
+    old = os.umask(0o022)
+    try:
+        monkeypatch.setattr(os, "umask", forbidden)
+        atomic_write(tmp_path / "f", b"x")
+    finally:
+        monkeypatch.undo()
+        os.umask(old)
+    assert stat.S_IMODE((tmp_path / "f").stat().st_mode) == 0o644
+
+
+@posix_only
+def test_replaced_file_drops_setuid_and_sticky_bits(tmp_path: Path) -> None:
+    target = tmp_path / "f"
+    target.write_bytes(b"old")
+    target.chmod(0o4755)
+    atomic_write(target, b"new")
+    assert stat.S_IMODE(target.stat().st_mode) == 0o755
+
+
+@posix_only
 def test_replaced_file_keeps_mode(tmp_path: Path) -> None:
     target = tmp_path / "f"
     target.write_bytes(b"old")

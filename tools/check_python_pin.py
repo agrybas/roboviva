@@ -30,7 +30,6 @@ MINOR_CHECKS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "deploy/aws/template.yaml",
         (r"Runtime:\s*python(\d+\.\d+)", r"--python-version\s+(\d+\.\d+)"),
     ),
-    (".github/workflows/ci.yml", (r"^\s*PYTHON_PIN:\s*['\"]?(\d+\.\d+)",)),
 )
 
 
@@ -60,7 +59,11 @@ def check(root: Path, image_version: str | None) -> list[str]:
                 if found != minor:
                     problems.append(f"{rel}: names Python {found}, the pin is {minor}")
     ci = root / ".github/workflows/ci.yml"
-    if ci.is_file() and ".python-version" not in ci.read_text(encoding="utf-8"):
+    if ci.is_file() and not any(
+        ".python-version" in line
+        for line in ci.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("#")
+    ):
         problems.append(".github/workflows/ci.yml: does not read the pin from .python-version")
     if image_version is not None and image_version != pin:
         problems.append(f"base image reports Python {image_version}, .python-version is {pin}")
