@@ -125,10 +125,10 @@ the route's text (the repr is printed by the CLI and error paths in legacy).
 ### `quick_threshold_mi` is honoured
 
 **Legacy:** the parameter was accepted and ignored (0.1 hard-coded).
-**Rewrite:** `modifier_for(entry, quick_threshold_mi=0.1)` uses it; the default keeps every existing sheet unchanged.
+**Rewrite:** `rules.turn_modifier(point, quick_threshold_mi=0.1)` (harness op `modifier_for`) uses it; the default keeps every existing sheet unchanged.
 **Why:** a parameter that is silently ignored is a trap ("Almost certainly fix").
-**Affects:** library callers that pass a threshold; nobody using defaults.
-**Tests:** test_rwgps_parsing.py::test_quick_modifier_from_proximity (the case passing a threshold).
+**Affects:** no rider-visible change: the threshold is reachable only through the provider-private `turn_modifier` and the harness op; nothing passes a non-default value today.
+**Tests:** none in the parity suite: the frozen corpus has no case that passes a threshold, and `test_quick_modifier_from_proximity` uses the default, so it does not diverge. Covered by the unit test `test_quick_threshold_is_honoured` in tests/unit/test_rwgps_rules.py.
 
 <!--
 Template:

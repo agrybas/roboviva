@@ -44,6 +44,7 @@ _CLEAN_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 _CUSTOM_TAG = re.compile(r"^\s*\[([^\]]+)\]", _A)
+QUICK_THRESHOLD_MI = 0.1  # the legacy hard-coded value, now the default
 _SLIGHT = re.compile(r"^(Keep|Bear|Slight) ", _A)  # case sensitive, unlike every cleaning rule
 
 _INSTRUCTIONS: dict[str, Instruction] = {
@@ -109,7 +110,7 @@ def map_instruction(instruction_str: str) -> str:
     return instruction_str if mapped is None else mapped.value
 
 
-def turn_modifier(point: RwgpsPoint, quick_threshold_mi: float = 0.1) -> Modifier:
+def turn_modifier(point: RwgpsPoint, quick_threshold_mi: float = QUICK_THRESHOLD_MI) -> Modifier:
     """``SLIGHT`` by wording, else ``QUICK`` when close to the previous cue, else ``NONE``.
 
     ``quick_threshold_mi`` is honoured (legacy accepted and ignored it, hard-coding 0.1; see
@@ -150,7 +151,7 @@ def to_entry(point: RwgpsPoint) -> Entry:
         instruction=instruction,
         description=clean_description(point.description_str),
         absolute_distance=point.absolute_distance,
-        note=point.note_str or "",
+        note="" if point.note_str is None else point.note_str,
         modifier=modifier,
         for_distance=for_distance,
         color=color,

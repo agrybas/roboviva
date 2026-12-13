@@ -212,3 +212,23 @@ def test_to_entry_unmapped_type_passes_through_without_colour() -> None:
 
 def test_to_entry_start_row_is_gray() -> None:
     assert to_entry(_point("Generic", "Start of route", 0.0, None, 1.0)).color is Color.GRAY
+
+
+def test_to_entry_whitespace_only_tag_overrides_the_instruction() -> None:
+    entry = to_entry(_point("Right", "[ ] x"))
+    assert (entry.instruction, entry.modifier, entry.color) == (" ", Modifier.NONE, Color.GRAY)
+
+
+def test_to_entry_keeps_quick_without_a_tag() -> None:
+    assert to_entry(_point("Left", "Foo", 1.05, 1.0)).modifier is Modifier.QUICK
+
+
+def test_non_ascii_text_passes_through() -> None:
+    assert (
+        clean_description("Turn left onto \u039f\u03b4\u03cc\u03c2") == "\u039f\u03b4\u03cc\u03c2"
+    )
+    assert parse_custom_tag("[\u03a9] x") == "\u03a9"
+
+
+def test_file_separator_is_not_whitespace_for_the_tag() -> None:
+    assert parse_custom_tag(chr(0x1C) + "[L] x") is None

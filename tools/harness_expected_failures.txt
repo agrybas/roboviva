@@ -392,6 +392,7 @@ tests.test_rwgps_parsing::test_parse_json[unit_conversion]
 tests.test_rwgps_parsing::test_parse_json[unmapped_instruction_types]
 tests.test_rwgps_parsing::test_parse_json[zero_distance_first_point]
 tests.test_rwgps_parsing::test_parse_json[zero_elevation_gain]
+tests.test_rwgps_parsing::test_quick_modifier_from_proximity
 tests.test_rwgps_parsing::test_rwgps_field_names_are_inverted
 tests.test_rwgps_parsing::test_slight_modifier_from_description_text
 tests.test_rwgps_parsing::test_slight_modifier_is_case_sensitive
