@@ -109,26 +109,6 @@ tests.test_cue_sheet::test_string_route_id_raises
 tests.test_cue_sheet::test_unicode_passes_through_to_the_cue_sheet
 tests.test_cue_sheet::test_unnamed_route_moves_stats_to_the_right_header
 tests.test_cue_sheet::test_zero_climb_is_indistinguishable_from_unknown_climb
-tests.test_cue_utils::test_adjust_start_and_end[both_start_and_end]
-tests.test_cue_utils::test_adjust_start_and_end[empty_route]
-tests.test_cue_utils::test_adjust_start_and_end[end_at_last_index]
-tests.test_cue_utils::test_adjust_start_and_end[end_at_penultimate]
-tests.test_cue_utils::test_adjust_start_and_end[end_mixed_case]
-tests.test_cue_utils::test_adjust_start_and_end[end_only]
-tests.test_cue_utils::test_adjust_start_and_end[no_tags]
-tests.test_cue_utils::test_adjust_start_and_end[start_at_index_0]
-tests.test_cue_utils::test_adjust_start_and_end[start_at_index_1]
-tests.test_cue_utils::test_adjust_start_and_end[start_at_last_index]
-tests.test_cue_utils::test_adjust_start_and_end[start_only]
-tests.test_cue_utils::test_adjust_start_and_end[start_uppercase]
-tests.test_cue_utils::test_adjust_start_and_end[two_entry_route]
-tests.test_cue_utils::test_adjust_start_and_end[two_start_tags]
-tests.test_cue_utils::test_empty_route_is_a_safe_noop
-tests.test_cue_utils::test_end_tag_on_last_entry_is_silently_ignored
-tests.test_cue_utils::test_start_tag_on_first_entry_produces_a_negative_distance
-tests.test_cue_utils::test_start_tag_on_last_entry_raises_indexerror
-tests.test_cue_utils::test_two_start_tags_silently_drop_an_entry
-tests.test_cue_utils::test_untagged_route_is_untouched
 tests.test_http_endpoints::test_cache_age_boundaries_fall_through_to_days[cache_age_exactly_3600]
 tests.test_http_endpoints::test_cache_age_boundaries_fall_through_to_days[cache_age_exactly_60]
 tests.test_http_endpoints::test_cache_age_formatting[cache_age_days-2.3 days]
@@ -341,5 +321,3 @@ tests.test_pdf_render::test_pdf_matches_golden[unicode_latin]
 tests.test_pdf_render::test_pdf_matches_golden[zero_elevation]
 tests.test_pdf_render::test_rendered_text_contains_the_cue_data
 tests.test_pdf_render::test_tilde_renders_but_is_silently_wrong
-tests.test_rwgps_parsing::test_parse_json[start_tag_promotes_entry]
-tests.test_rwgps_parsing::test_start_tag_replaces_the_synthesized_start

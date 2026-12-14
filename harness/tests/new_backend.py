@@ -29,6 +29,7 @@ try:
     )
     from roboviva.model import Color, Entry, Instruction, Modifier, Route
     from roboviva.pipeline.colors import color_from_instruction
+    from roboviva.pipeline.start_end import apply_start_end_tags
     from roboviva.providers.base import Fetched
     from roboviva.providers.ridewithgps import rules
     from roboviva.services import Services
@@ -126,6 +127,12 @@ class Ops:
     def color_from_instruction(self, instruction: str) -> str:
         """The row colour's value for an instruction string."""
         return color_from_instruction(instruction).value
+
+    def adjust_start_and_end(self, route: dict[str, Any]) -> dict[str, Any]:
+        """The route with its ``[start]``/``[end]`` tagged cues moved onto the ends."""
+        model = Route.model_validate(route)
+        entries = apply_start_end_tags(model.entries)
+        return model.model_copy(update={"entries": entries}).model_dump(mode="json")
 
     def entry_repr(self, entry: dict[str, Any]) -> str:
         """The legacy fixed-width text of an entry."""
