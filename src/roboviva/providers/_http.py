@@ -21,6 +21,7 @@ from roboviva.errors import (
     UpstreamUnreachable,
 )
 from roboviva.ports import (
+    HttpBodyError,
     HttpConnectionError,
     HttpError,
     HttpHostNotAllowed,
@@ -38,12 +39,18 @@ __all__ = ["Disposition", "classify", "get_with_retries", "retry_after"]
 type Disposition = Literal["body", "not_modified"]
 
 _PROBLEM = "had a problem"
+# The message table of 02 section 6.2, verbatim ("reset" has no row: it reads as a connect failure).
 _CONNECTION_MESSAGES = {
-    "dns": "could not find {host}; try again later",
-    "connect": "could not connect to {host}; try again later",
-    "tls": "could not make a secure connection to {host}; try again later",
-    "reset": "the connection to {host} was reset; try again later",
+    "dns": "could not look up {host}; check your internet connection",
+    "connect": "could not connect to {host}; check your internet connection",
+    "tls": (
+        "secure connection to {host} failed (certificate problem); "
+        'see "Network errors" in the README'
+    ),
+    "reset": "could not connect to {host}; check your internet connection",
 }
+_UNREADABLE = "{label} sent a response Roboviva could not read; try again later"
+_TIMED_OUT = "{host} did not respond in time ({attempts} tries); try again later"
 
 
 def get_with_retries(
@@ -53,6 +60,7 @@ def get_with_retries(
     attempts: int,
     total_timeout: float,
     host: str,
+    label: str,
     on_retry: Callable[[int, int], None],
     clock: Callable[[], float] = time.monotonic,
 ) -> HttpResponse:
@@ -60,8 +68,8 @@ def get_with_retries(
 
     Each attempt gets ``total_timeout`` less what is already spent, so the whole call (not each
     try) is bounded. ``on_retry(attempt, attempts)`` is called before every retry. A spent
-    budget is ``UpstreamUnreachable`` with ``reason="budget"``, exhausted tries
-    ``reason="timeout"``; DNS, connect, TLS and reset failures are not retried.
+    budget is ``UpstreamUnreachable`` with ``reason="budget"``, exhausted tries ``reason="timeout"``
+    (both with the table's timeout text); DNS, connect, TLS and reset failures are not retried.
     """
     started = clock()
     attempt = 1
@@ -72,13 +80,13 @@ def get_with_retries(
         except HttpTimeout:
             if attempt >= attempts:
                 raise UpstreamUnreachable(
-                    f"{host} did not respond in time ({attempts} tries); try again later",
+                    _TIMED_OUT.format(host=host, attempts=attempts),
                     reason="timeout",
                 ) from None
             remaining = total_timeout - (clock() - started)
             if remaining <= 0:
                 raise UpstreamUnreachable(
-                    f"{host} did not respond within the time limit; try again later",
+                    _TIMED_OUT.format(host=host, attempts=attempts),
                     reason="budget",
                 ) from None
             attempt += 1
@@ -88,7 +96,11 @@ def get_with_retries(
             raise UpstreamUnreachable(message, reason=exc.kind) from exc
         except HttpResponseTooLarge as exc:
             raise UpstreamInvalidResponse(
-                f"{host} sent a response that is too large to read", reason="too_large"
+                _UNREADABLE.format(label=label), reason="too_large"
+            ) from exc
+        except HttpBodyError as exc:
+            raise UpstreamInvalidResponse(
+                _UNREADABLE.format(label=label), reason="encoding"
             ) from exc
         except HttpHostNotAllowed as exc:
             raise UpstreamUnavailable(

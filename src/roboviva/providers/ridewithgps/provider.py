@@ -32,7 +32,7 @@ __all__ = ["RideWithGpsProvider"]
 
 _SCHEME = "http"  # H1: kept for parity; RideWithGPS redirects to https. One constant to flip.
 _HOST = "ridewithgps.com"
-_KEY = re.compile(r"[0-9]{1,12}", re.ASCII)
+_KEY = re.compile(r"[1-9][0-9]{0,11}", re.ASCII)  # positive, canonical
 
 
 def _url(route_id: int, settings: Settings) -> str:
@@ -90,6 +90,7 @@ class RideWithGpsProvider:
             attempts=settings.http_attempts,
             total_timeout=settings.http_total_timeout,
             host=_HOST,
+            label=self.label,
             on_retry=on_retry,
         )
         disposition = classify(

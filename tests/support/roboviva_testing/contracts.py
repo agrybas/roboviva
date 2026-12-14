@@ -50,7 +50,7 @@ __all__ = [
 
 def _host_of(url: str) -> frozenset[str]:
     """The allow-list that admits exactly the host of ``url``."""
-    return frozenset({urlsplit(url).hostname or ""})
+    return frozenset({urlsplit(url).netloc})
 
 
 _ENTRY = CacheEntry(validator='W/"abc"', stored_at=1.0, fingerprint="0.1:pdf:1:classic:1")

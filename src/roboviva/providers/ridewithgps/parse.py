@@ -31,44 +31,45 @@ __all__ = ["FEET_PER_METER", "MILES_PER_METER", "parse_route"]
 MILES_PER_METER = 0.000621371192
 FEET_PER_METER = 3.28084
 _DETAIL_CHARS = 2000
+_UNREADABLE = "RideWithGPS sent a response Roboviva could not read; try again later"  # 02 6.2
 
 
 def _shape(message: str, missing_key: str | None = None) -> UpstreamInvalidResponse:
     return UpstreamInvalidResponse(message, reason="shape", missing_key=missing_key)
 
 
-def _object(value: object, what: str) -> dict[str, Any]:
+def _object(value: object) -> dict[str, Any]:
     if not isinstance(value, dict):
-        raise _shape(f"RideWithGPS sent {what} in an unexpected form")
+        raise _shape(_UNREADABLE)
     return value
 
 
-def _required(mapping: dict[str, Any], key: str, what: str) -> Any:  # noqa: ANN401 - JSON value
+def _required(mapping: dict[str, Any], key: str) -> Any:  # noqa: ANN401 - JSON value
     if key not in mapping:
-        raise _shape(f"RideWithGPS sent {what} without '{key}'", missing_key=key)
+        raise _shape(_UNREADABLE, missing_key=key)
     return mapping[key]
 
 
-def _text(value: object, what: str) -> str:
+def _text(value: object) -> str:
     if not isinstance(value, str):
-        raise _shape(f"RideWithGPS sent {what} that is not text")
+        raise _shape(_UNREADABLE)
     return value
 
 
-def _number(value: object, what: str) -> float:
+def _number(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise _shape(f"RideWithGPS sent {what} that is not a number")
+        raise _shape(_UNREADABLE)
     return value
 
 
 def _decode(body: bytes) -> object:
     if not body:
-        raise UpstreamInvalidResponse("RideWithGPS sent an empty response", reason="empty")
+        raise UpstreamInvalidResponse(_UNREADABLE, reason="empty")
     try:
         return json.loads(body)
     except (ValueError, RecursionError) as exc:  # includes UnicodeDecodeError and JSONDecodeError
         raise UpstreamInvalidResponse(
-            "RideWithGPS sent a response that could not be read",
+            _UNREADABLE,
             reason="undecodable",
             detail=body.decode("utf-8", "replace")[:_DETAIL_CHARS],
         ) from exc
@@ -76,14 +77,14 @@ def _decode(body: bytes) -> object:
 
 def parse_route(body: bytes, route_id: int) -> Route:
     """The route in ``body``; raises ``UpstreamInvalidResponse`` for anything unreadable."""
-    data = _object(_decode(body), "the route")
-    route = _object(_required(data, "route", "the response"), "the route")
-    name = _required(route, "name", "the route")
+    data = _object(_decode(body))
+    route = _object(_required(data, "route"))
+    name = _required(route, "name")
     if name is not None:
-        name = _text(name, "the route name")
-    course_points = _required(route, "course_points", "the route")
+        name = _text(name)
+    course_points = _required(route, "course_points")
     if not isinstance(course_points, list):
-        raise _shape("RideWithGPS sent the course points in an unexpected form")
+        raise _shape(_UNREADABLE)
 
     # The payload has no start or end marker: both are synthesised, each as a "Generic" point.
     names: list[str] = ["Start of route"]
@@ -91,24 +92,24 @@ def parse_route(body: bytes, route_id: int) -> Route:
     notes: list[str | None] = [None]
     distances: list[float] = [0.0]
     for raw in course_points:
-        point = _object(raw, "a course point")
-        description = _text(point["n"], "a course point") if "n" in point else ""
-        note = _text(point["description"], "a course point") if "description" in point else ""
-        kind = _text(_required(point, "t", "a course point"), "a course point")
-        distance = _number(_required(point, "d", "a course point"), "a course point")
+        point = _object(raw)
+        description = _text(point["n"]) if "n" in point else ""
+        note = _text(point["description"]) if "description" in point else ""
+        kind = _text(_required(point, "t"))
+        distance = _number(_required(point, "d"))
         names.append(description)
         kinds.append(kind)
         notes.append(note)
         distances.append(distance * MILES_PER_METER)  # meters to miles, as legacy
 
-    metrics = _object(_required(route, "metrics", "the route"), "the route metrics")
-    end_distance_mi = _number(_required(metrics, "distance", "the route metrics"), "the length")
+    metrics = _object(_required(route, "metrics"))
+    end_distance_mi = _number(_required(metrics, "distance"))
     end_distance_mi *= MILES_PER_METER
     names.append("End of route")
     kinds.append("Generic")
     notes.append(None)
     distances.append(end_distance_mi)
-    climb = _number(_required(metrics, "ele_gain", "the route metrics"), "the climb")
+    climb = _number(_required(metrics, "ele_gain"))
 
     last = len(distances) - 1
     points = [
@@ -131,4 +132,4 @@ def parse_route(body: bytes, route_id: int) -> Route:
             elevation_gain_ft=climb * FEET_PER_METER,
         )
     except ValidationError as exc:  # a value the model refuses; the input is not echoed
-        raise _shape("RideWithGPS sent a route that could not be used") from exc
+        raise _shape(_UNREADABLE) from exc

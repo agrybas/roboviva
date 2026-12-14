@@ -152,8 +152,7 @@ def test_a_missing_required_key_is_named(path: list[str], key: str) -> None:
     del node[path[-1]]
     error = failure(json.dumps(data).encode())
     assert (error.reason, error.missing_key) == ("shape", key)
-    assert key in error.message
-    assert "{" not in error.message
+    assert error.message == "RideWithGPS sent a response Roboviva could not read; try again later"
 
 
 def test_the_flat_shape_without_api_key_is_a_missing_route() -> None:

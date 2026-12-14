@@ -21,6 +21,7 @@ __all__ = [
     "BlobStore",
     "Cache",
     "CacheEntry",
+    "HttpBodyError",
     "HttpClient",
     "HttpConnectionError",
     "HttpError",
@@ -45,7 +46,8 @@ class HttpRequest(Model):
     timeout: float = 5.0  # seconds per socket operation
     total_timeout: float = 20.0  # wall-clock budget for this call's body read
     max_bytes: int = 32 * 1024 * 1024  # response body cap, after decompression
-    allowed_hosts: frozenset[str] = frozenset()  # the client refuses the URL and redirects outside
+    # "host" (default ports only) or "host:port"; the client refuses the URL and redirects outside
+    allowed_hosts: frozenset[str] = frozenset()
 
 
 class HttpResponse(Model):
@@ -83,6 +85,10 @@ class HttpConnectionError(HttpError):
 
 class HttpResponseTooLarge(HttpError):
     """The body exceeded ``max_bytes``."""
+
+
+class HttpBodyError(HttpError):
+    """The body could not be decoded (corrupt or unsupported compression, trailing garbage)."""
 
 
 class HttpHostNotAllowed(HttpError):

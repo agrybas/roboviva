@@ -9,17 +9,21 @@ import pytest
 from roboviva_testing.scripted_http import ScriptedHttpClient
 
 from roboviva.errors import (
+    RobovivaError,
     RouteNotFound,
     UpstreamInvalidResponse,
     UpstreamUnavailable,
     UpstreamUnreachable,
 )
 from roboviva.ports import (
+    HttpBodyError,
+    HttpConnectionError,
     HttpError,
     HttpHostNotAllowed,
     HttpRequest,
     HttpResponse,
     HttpResponseTooLarge,
+    HttpTimeout,
 )
 from roboviva.providers._http import classify, get_with_retries, retry_after
 
@@ -57,6 +61,7 @@ def fetch(
         attempts=attempts,
         total_timeout=total,
         host="example.test",
+        label="Lab",
         on_retry=lambda attempt, attempts: retries.append((attempt, attempts)),
         **kwargs,
     )
@@ -87,6 +92,7 @@ def test_exhausted_tries_are_unreachable_timeout() -> None:
             attempts=3,
             total_timeout=20,
             host="example.test",
+            label="Lab",
             on_retry=lambda *_: None,
         )
     assert info.value.reason == "timeout"
@@ -103,6 +109,7 @@ def test_a_spent_budget_stops_the_retries() -> None:
             attempts=3,
             total_timeout=1.0,
             host="example.test",
+            label="Lab",
             on_retry=lambda *_: None,
             clock=Clock(step=0.6),
         )
@@ -136,6 +143,7 @@ def test_each_attempt_gets_only_the_remaining_budget() -> None:
         attempts=3,
         total_timeout=20.0,
         host="example.test",
+        label="Lab",
         on_retry=lambda *_: None,
         clock=lambda: next(ticks),
     )
@@ -152,6 +160,7 @@ def test_connection_failures_are_not_retried(kind: str) -> None:
             attempts=3,
             total_timeout=20,
             host="example.test",
+            label="Lab",
             on_retry=lambda *_: None,
         )
     assert info.value.reason == kind
@@ -180,6 +189,7 @@ def test_other_transport_errors_are_mapped(error: HttpError, code: type, reason:
             attempts=3,
             total_timeout=20,
             host="example.test",
+            label="Lab",
             on_retry=lambda *_: None,
         )
     assert info.value.reason == reason  # type: ignore[attr-defined]
@@ -246,3 +256,80 @@ def test_retry_after_that_is_not_plain_seconds_is_ignored(value: str) -> None:
 
 def test_retry_after_absent_is_none() -> None:
     assert retry_after(response(503)) is None
+
+
+# The message table of 02 section 6.2, verbatim (pinned in core before the CLI tests need it).
+TABLE = {
+    "dns": "could not look up example.test; check your internet connection",
+    "connect": "could not connect to example.test; check your internet connection",
+    "reset": "could not connect to example.test; check your internet connection",
+    "tls": (
+        "secure connection to example.test failed (certificate problem); "
+        'see "Network errors" in the README'
+    ),
+    "timeout": "example.test did not respond in time (3 tries); try again later",
+    "budget": "example.test did not respond in time (3 tries); try again later",
+    "too_large": "Lab sent a response Roboviva could not read; try again later",
+    "encoding": "Lab sent a response Roboviva could not read; try again later",
+}
+
+
+def failing_with(error: Exception, *, attempts: int = 3, clock: Any = None) -> RobovivaError:
+    class Failing:
+        def get(self, request: HttpRequest) -> HttpResponse:
+            raise error
+
+    kwargs: dict[str, Any] = {} if clock is None else {"clock": clock}
+    with pytest.raises(RobovivaError) as info:
+        get_with_retries(
+            Failing(),
+            REQUEST,
+            attempts=attempts,
+            total_timeout=1.0,
+            host="example.test",
+            label="Lab",
+            on_retry=lambda *_: None,
+            **kwargs,
+        )
+    return info.value
+
+
+@pytest.mark.parametrize("kind", ["dns", "connect", "tls", "reset"])
+def test_connection_messages_are_the_table_rows(kind: str) -> None:
+    error = failing_with(HttpConnectionError(kind))  # type: ignore[arg-type]
+    assert error.message == TABLE[kind]
+    assert error.reason == kind
+
+
+def test_timeout_and_budget_messages_are_the_table_row() -> None:
+    assert failing_with(HttpTimeout("t")).message == TABLE["timeout"]
+    spent = failing_with(HttpTimeout("t"), clock=Clock(step=2.0))
+    assert (spent.reason, spent.message) == ("budget", TABLE["budget"])
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [(HttpResponseTooLarge("x"), "too_large"), (HttpBodyError("x"), "encoding")],
+)
+def test_unreadable_bodies_use_the_invalid_body_row(error: HttpError, reason: str) -> None:
+    result = failing_with(error)
+    assert isinstance(result, UpstreamInvalidResponse)
+    assert (result.reason, result.message) == (reason, TABLE[reason])
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        HttpError("x"),
+        HttpTimeout("x"),
+        HttpConnectionError("dns"),
+        HttpResponseTooLarge("x"),
+        HttpBodyError("x"),
+        HttpHostNotAllowed("x"),
+    ],
+)
+def test_every_http_error_comes_out_as_a_core_error_without_urls(error: HttpError) -> None:
+    result = failing_with(error)
+    assert "\n" not in result.message
+    assert "http" not in result.message.lower().replace("(http ", "")
+    assert result.__cause__ is error or isinstance(error, HttpTimeout)
