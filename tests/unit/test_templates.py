@@ -2,17 +2,86 @@
 # Copyright (C) 2026 Roboviva contributors
 """Template models and the template registry (the builder and classic arrive with M6/M7)."""
 
+import re
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from pydantic import ValidationError
-from roboviva_testing.fakes import FakeTemplate
+from roboviva_testing.fakes import FakeTemplate, sample_route
 
 from roboviva.errors import ConfigurationError, InvalidRequest
 from roboviva.model.enums import Color
+from roboviva.sheet.builder import build_sheet
 from roboviva.templates import registry as registry_module
 from roboviva.templates.base import PAGE_SIZES_PT, Template
+from roboviva.templates.classic import CLASSIC
 from roboviva.templates.registry import TemplateRegistry
+
+APPROVAL = Path(__file__).resolve().parents[2] / "harness" / "golden" / "approval"
+SRC = Path(__file__).resolve().parents[2] / "src" / "roboviva"
+
+
+def _num(text: str) -> float:
+    return float(text)
+
+
+def _goldens() -> list[Path]:
+    return sorted(APPROVAL.glob("*.txt"))
+
+
+def _golden_values(path: Path | None = None) -> dict[str, Any]:
+    """The template-owned values of a golden cue sheet, read from its canonical text form."""
+    text = (path or _goldens()[0]).read_text()
+    lines = text.splitlines()
+
+    def one(pattern: str) -> re.Match[str]:
+        found = [m for line in lines if (m := re.fullmatch(pattern, line))]
+        assert len(found) == 1, pattern
+        return found[0]
+
+    size = one(r"page\.size\s+(\S+) x (\S+)")
+    margins = one(r"page\.margins\s+left (\S+)\s+right (\S+)\s+top (\S+)\s+bottom (\S+)")
+    font = one(r"font\s+(\S+) (\S+)")
+    columns = []
+    for index in range(1, 5):
+        spec = one(rf"table\.column {index}\s+(\w+)\s+width (\S+)( +wrap)?")
+        width = None if spec[2] == "auto" else _num(spec[2])
+        columns.append((spec[1], width, spec[3] is not None))
+    grid = one(r"table\.grid\s+(\S+) (#\w+)")
+    head = one(r"table\.head\s+background (#\w+)")
+    cells = [
+        re.fullmatch(r'  \w+\s+<b><font color="(#\w+)">(\w+)</font></b>', line)
+        for line in lines[lines.index(head[0]) + 1 : lines.index(head[0]) + 5]
+    ]
+    assert all(cells)
+    footer = one(r"footer\.center\s+size (\S+)\s+<i>(.*)</i>")
+    route = one(r"header\.right\s+size \S+\s+<i>(.*)</i>")
+    backgrounds = {
+        m[1] for line in lines if (m := re.fullmatch(r"row \d+\s+background (#\w+)", line))
+    }
+    return {
+        "size": (_num(size[1]), _num(size[2])),
+        "margins": tuple(_num(margins[i]) for i in range(1, 5)),
+        "columns": int(one(r"page\.columns\s+(\d+)")[1]),
+        "font": (font[1], _num(font[2])),
+        "header_size": _num(one(r"header\.left\s+size (\S+)\s+.*")[1]),
+        "footer_size": _num(footer[1]),
+        "align": one(r"table\.align\s+(\w+)")[1],
+        "columns_spec": columns,
+        "grid": (_num(grid[1]), grid[2]),
+        "repeat_rows": int(one(r"table\.repeat_rows\s+(\d+)")[1]),
+        "head_background": head[1],
+        "head_text": cells[0][1],  # type: ignore[index]
+        "heads": tuple(m[2] for m in cells),  # type: ignore[index]
+        "footer": footer[2],
+        "route": re.sub(r"\d+", "{id}", route[1]),
+        "row_backgrounds": frozenset(backgrounds),
+    }
 
 
 def _with(template: Template, **changes: Any) -> Template:
@@ -131,10 +200,120 @@ class TestBuiltinSpec:
     def test_classic_is_the_one_built_in_spec(self) -> None:
         assert registry_module._BUILTIN == {"classic": "roboviva.templates.classic:CLASSIC"}
 
-    def test_until_m6_classic_is_a_configuration_error_not_a_bad_request(self) -> None:
-        # TODO(M6): templates/classic.py exists then, and this test is replaced by "classic loads".
-        with pytest.raises(ConfigurationError, match="template 'classic' could not be loaded"):
-            TemplateRegistry.default().get("classic")
+    def test_classic_loads_through_the_default_registry(self) -> None:
+        registry = TemplateRegistry.default()
+        assert registry.ids() == ["classic"]
+        assert registry.get("classic") is CLASSIC
+        assert registry.get("classic") is TemplateRegistry.default().get("classic")
+
+    def test_an_unknown_id_names_classic(self) -> None:
+        with pytest.raises(InvalidRequest) as caught:
+            TemplateRegistry.default().get("fancy")
+        assert caught.value.message == "unknown template 'fancy'; available: classic"
+
+    def test_classic_is_registered_by_the_lazy_export(self) -> None:
+        from roboviva import templates
+
+        assert templates.CLASSIC is CLASSIC
+        assert "CLASSIC" in templates.__all__
+
+    def test_importing_the_package_or_the_registry_does_not_load_classic(self) -> None:
+        code = (
+            "import sys\n"
+            "import roboviva.templates, roboviva.templates.registry as r\n"
+            "assert 'roboviva.templates.classic' not in sys.modules\n"
+            "r.TemplateRegistry.default().ids()\n"
+            "assert 'roboviva.templates.classic' not in sys.modules\n"
+            "r.TemplateRegistry.default().get('classic')\n"
+            "assert 'roboviva.templates.classic' in sys.modules\n"
+        )
+        done = subprocess.run([sys.executable, "-c", code], check=False, capture_output=True)
+        assert done.returncode == 0, done.stderr.decode()
+
+
+class TestClassic:
+    """``CLASSIC`` is valid and equals what the parity goldens and the legacy LaTeX pin."""
+
+    def test_is_valid_and_aimed_at_pdf(self) -> None:
+        assert (CLASSIC.id, CLASSIC.version, CLASSIC.medium) == ("classic", "1", "pdf")
+        assert Template.model_validate(CLASSIC.model_dump()) == CLASSIC
+        assert Template.model_validate(CLASSIC.model_dump(mode="json")) == CLASSIC
+
+    def test_geometry_and_style_equal_the_golden_sheets(self) -> None:
+        pinned = _golden_values()
+        layout = CLASSIC.layout
+        assert PAGE_SIZES_PT[layout.size] == pinned["size"]
+        margins = layout.margins
+        assert (margins.left, margins.right, margins.top, margins.bottom) == pinned["margins"]
+        assert layout.columns == pinned["columns"]
+        assert (CLASSIC.typography.family, CLASSIC.typography.body_size) == pinned["font"]
+        assert CLASSIC.typography.header_size == pinned["header_size"]
+        assert CLASSIC.typography.footer_size == pinned["footer_size"]
+        assert layout.table_align == pinned["align"]
+        assert [(c.align, c.width, c.wrap) for c in layout.table_columns] == pinned["columns_spec"]
+        assert (layout.grid_width, CLASSIC.colors.grid) == pinned["grid"]
+        assert layout.repeat_rows == pinned["repeat_rows"]
+        assert CLASSIC.colors.head_background == pinned["head_background"]
+        assert CLASSIC.colors.head_text == pinned["head_text"]
+        assert CLASSIC.labels.column_heads == pinned["heads"]
+        assert CLASSIC.labels.footer == pinned["footer"]
+        assert CLASSIC.labels.route_number == pinned["route"]
+        used = set().union(*(_golden_values(p)["row_backgrounds"] for p in _goldens()))
+        assert used == {
+            CLASSIC.colors.row_background(Color.GRAY, printer=False),
+            CLASSIC.colors.row_background(Color.YELLOW, printer=False),
+        }
+        assert CLASSIC.colors.row_background(Color.NONE, printer=False) is None
+
+    def test_the_golden_sheets_agree_with_each_other(self) -> None:
+        everything = [_golden_values(path) for path in _goldens()]
+        assert len(everything) == 11
+        for values in everything:
+            values.pop("row_backgrounds")
+        assert all(values == everything[0] for values in everything)
+
+    def test_unpinned_parameters(self) -> None:
+        # Not in any golden: LaTeX's default \columnsep, the 02 11.4 padding and glyph scale,
+        # the legacy units, and the fixed (non-printer) look.
+        assert CLASSIC.layout.column_gap == 10
+        assert CLASSIC.density.row_padding == 4.0
+        assert CLASSIC.typography.symbol_scale == 1.25
+        assert (CLASSIC.typography.header_italic, CLASSIC.typography.footer_italic) == (True, True)
+        assert (CLASSIC.labels.distance_unit, CLASSIC.labels.climb_unit) == ("mi", "ft")
+        assert CLASSIC.density.level == "normal"
+        assert CLASSIC.density.show_notes
+        assert CLASSIC.density.show_elevation
+        assert not CLASSIC.layout.printer_friendly
+        assert CLASSIC.colors.printer is None
+
+    def test_fixed_columns_fit_the_frame(self) -> None:
+        layout = CLASSIC.layout
+        width = PAGE_SIZES_PT[layout.size][0] - layout.margins.left - layout.margins.right
+        frame = (width - layout.column_gap) / layout.columns
+        assert sum(c.width or 0 for c in layout.table_columns) < frame
+
+
+class TestLiteralsLiveInClassicOnly:
+    """No page, colour or label literal in ``sheet/`` or ``renderers/`` (06 section 3)."""
+
+    PATTERNS = (
+        re.compile(r"#[0-9A-Fa-f]{6}\b"),  # a colour value (a regex such as {6} has no digits)
+        re.compile(r"(?<![\w.])(?:14\.4|50\.4|21\.6|612|792|595\.2756|841\.8898)(?![\w.])"),
+        re.compile(r"Route #|Page \{page\}|Page \{|\"Letter\"|'Letter'"),
+    )
+
+    def test_no_style_literal_outside_classic(self) -> None:
+        offenders = []
+        for folder in ("sheet", "renderers"):
+            for path in sorted((SRC / folder).rglob("*.py")):
+                for number, line in enumerate(path.read_text().splitlines(), 1):
+                    if any(pattern.search(line) for pattern in self.PATTERNS):
+                        offenders.append(f"{path.relative_to(SRC)}:{number}: {line.strip()}")
+        assert offenders == []
+
+    def test_the_scan_sees_what_it_looks_for(self) -> None:
+        sample = 'GRAY = "#CCCCCC"; size = (612, 792); label = "Route #{id}"'
+        assert all(pattern.search(sample) for pattern in self.PATTERNS)
 
 
 @pytest.mark.usefixtures("no_builtins")
@@ -194,3 +373,64 @@ class TestRegistry:
         one, two = TemplateRegistry.default(), TemplateRegistry.default()
         one.register(FakeTemplate())
         assert two.ids() == []
+
+
+_HEX = st.from_regex(r"#[0-9A-F]{6}", fullmatch=True)
+_SIZE = st.floats(min_value=-1, max_value=60, allow_nan=False)
+_WIDTH = st.one_of(st.none(), st.floats(min_value=-1, max_value=700, allow_nan=False))
+_TEXT = st.text(alphabet="abc {}pagesPAGE#", max_size=12)
+
+
+@st.composite
+def _template_parameters(draw: st.DrawFn) -> dict[str, Any]:
+    """Template parameters that may or may not be valid, as a plain dict."""
+    base = FakeTemplate().model_dump()
+    base["typography"] |= {
+        "body_size": draw(_SIZE),
+        "header_size": draw(_SIZE),
+        "footer_size": draw(_SIZE),
+    }
+    base["colors"] |= {
+        "head_background": draw(_HEX),
+        "grid": draw(_HEX),
+        "gray_row": draw(_HEX),
+    }
+    columns = draw(st.integers(0, 4))
+    base["layout"] |= {
+        "columns": columns,
+        "column_gap": draw(st.floats(min_value=0, max_value=50, allow_nan=False)),
+        "printer_friendly": draw(st.booleans()),
+        "size": draw(st.sampled_from(["letter", "a4"])),
+        "table_columns": tuple(
+            {"align": "LEFT", "width": draw(_WIDTH), "wrap": draw(st.booleans())} for _ in range(4)
+        ),
+    }
+    if draw(st.booleans()):
+        base["colors"]["printer"] = None
+    base["labels"] |= {"footer": draw(_TEXT), "route_number": draw(_TEXT)}
+    return base
+
+
+@settings(max_examples=150)
+@given(_template_parameters())
+def test_every_accepted_template_is_coherent_and_every_other_fails_at_construction(
+    parameters: dict[str, Any],
+) -> None:
+    try:
+        template = Template.model_validate(parameters)
+    except ValidationError:
+        return  # rejected at construction, never later
+    layout = template.layout
+    assert "{page}" in template.labels.footer
+    assert "{pages}" in template.labels.footer
+    assert not layout.printer_friendly or template.colors.printer is not None
+    assert min(template.typography.body_size, template.typography.header_size) > 0
+    page_width = PAGE_SIZES_PT[layout.size][0]
+    margins = layout.margins
+    frame = (
+        page_width - margins.left - margins.right - (layout.columns - 1) * layout.column_gap
+    ) / layout.columns
+    assert sum(c.width or 0 for c in layout.table_columns) <= frame
+    sheet = build_sheet(sample_route(), template)
+    assert sheet.template == template
+    assert Template.model_validate(template.model_dump(mode="json")) == template

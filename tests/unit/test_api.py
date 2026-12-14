@@ -556,7 +556,7 @@ class TestDefaultServices:
 
         monkeypatch.setattr(hints, "BUILTIN", {"fake": ("roboviva_testing.fakes:FakeProvider", ())})
         monkeypatch.setitem(renderers._BUILTIN, "pdf", "roboviva_testing.fakes:CountingRenderer")
-        monkeypatch.setitem(templates._BUILTIN, "classic", "roboviva_testing.fakes:FAKE_CLASSIC")
+        monkeypatch.setitem(templates._BUILTIN, "classic", "roboviva.templates.classic:CLASSIC")
         built: list[Any] = []
 
         def fake_client(settings: Any) -> Any:

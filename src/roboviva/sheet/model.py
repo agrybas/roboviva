@@ -18,6 +18,6 @@ __all__ = ["CueSheet"]
 class CueSheet(Model):
     """The medium-independent intermediate a renderer consumes."""
 
-    title: str  # the plain route name, or "Route #<id>"
+    title: str  # the plain route name, or the labelled route number
     rows: tuple[str, ...]  # one line of text per cue
     template: Template = Field(exclude=True)  # presentation parameters; not part of the dump

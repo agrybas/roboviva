@@ -9,15 +9,16 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from roboviva.templates.base import Template
+    from roboviva.templates.classic import CLASSIC
     from roboviva.templates.registry import TemplateRegistry
 
-# CLASSIC is added with the built-in template in M6.
 _LAZY_EXPORTS: dict[str, str] = {
+    "CLASSIC": "roboviva.templates.classic",
     "Template": "roboviva.templates.base",
     "TemplateRegistry": "roboviva.templates.registry",
 }
 
-__all__ = ["Template", "TemplateRegistry"]
+__all__ = ["CLASSIC", "Template", "TemplateRegistry"]
 
 
 def __getattr__(name: str) -> Any:  # noqa: ANN401 - PEP 562 hook

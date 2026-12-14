@@ -32,7 +32,6 @@ from roboviva.templates.base import (
 
 __all__ = [
     "FAKE_A4",
-    "FAKE_CLASSIC",
     "CountingRenderer",
     "CrashingRenderer",
     "FailingRenderer",
@@ -185,7 +184,6 @@ def FakeTemplate(
 
 # Module attributes, so registry specs like "roboviva_testing.fakes:FAKE_A4" work.
 FAKE_A4 = FakeTemplate()
-FAKE_CLASSIC = FakeTemplate(id="classic")  # stands in for the built-in until M6
 
 
 class FakeRenderer:

@@ -12,6 +12,7 @@ from roboviva.renderers.registry import RendererRegistry
 from roboviva.services import Services
 from roboviva.settings import Settings
 from roboviva.stores.memory import InMemoryBlobStore, InMemoryCache
+from roboviva.templates.classic import CLASSIC
 from roboviva.templates.registry import TemplateRegistry
 from roboviva_testing.fakes import (
     CountingRenderer,
@@ -41,9 +42,9 @@ class World:
 def make_world() -> World:
     """Services with a ``FakeProvider``, a ``CountingRenderer`` (``pdf``) and stores.
 
-    Registered: provider ``fake`` and ``localfake``, templates ``classic`` and ``fake-a4`` (both
-    ``FakeTemplate``s; the built-in ``classic`` arrives with M6). Use together with the
-    ``no_builtins`` fixture so no built-in spec is consulted.
+    Registered: provider ``fake`` and ``localfake``, templates ``classic`` (the real ``CLASSIC``)
+    and ``fake-a4`` (a ``FakeTemplate``). Use together with the ``no_builtins`` fixture so no
+    built-in spec is consulted.
     """
     provider = FakeProvider()
     renderer = CountingRenderer()
@@ -55,7 +56,7 @@ def make_world() -> World:
     renderers = RendererRegistry.default()
     renderers.register(renderer)
     templates = TemplateRegistry.default()
-    templates.register(FakeTemplate(id="classic"))
+    templates.register(CLASSIC)
     templates.register(FakeTemplate())
     svc = Services(
         settings=Settings.from_env({}),

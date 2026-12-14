@@ -11,8 +11,8 @@ from roboviva.templates.base import Template
 __all__ = ["TemplateRegistry"]
 
 # template id -> "module:ATTRIBUTE" naming a Template instance. Read at call time, never copied at
-# import, so a test that patches an entry takes effect. The module arrives with M6; until then
-# resolving `classic` is a ConfigurationError, like any built-in that cannot be loaded.
+# import, so a test that patches an entry takes effect. A spec that cannot be loaded is a
+# ConfigurationError.
 _BUILTIN: dict[str, str] = {"classic": "roboviva.templates.classic:CLASSIC"}
 
 
