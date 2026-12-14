@@ -370,7 +370,8 @@ class TestClassic:
         ]
         assert {m[2] for m in stats} == {CLASSIC.labels.distance_unit}
         assert {m[3] for m in stats if m[3]} == {CLASSIC.labels.climb_unit}
-        assert CLASSIC.density.show_elevation  # a climb figure is present in some header
+        assert any(m[3] for m in stats)  # a climb figure is present in some golden header
+        assert CLASSIC.density.show_elevation
         assert all(re.search(r"<i>.*</i>$", line) for line in headers if "None" not in line)
         assert CLASSIC.typography.header_italic
         assert all(re.search(r"<i>.*</i>$", line) for text in texts for line in text.splitlines()
@@ -408,32 +409,46 @@ def _leaves(value: Any) -> Iterator[Any]:
         yield value
 
 
-_HEX_COLOUR = re.compile(r"^#[0-9a-f]{6}(?:[0-9a-f]{2})?$", re.IGNORECASE)
-_STRUCTURAL = {
-    0,
-    1,
-    2,
-    3,
-    4,
-}  # small numbers that are structure (column counts, indexes), not style
+_HEX6 = re.compile(r"^#[0-9a-f]{6}$", re.IGNORECASE)
+# Any spelling of a hex colour as text: #rgb, #rrggbb, #rrggbbaa, 0xrrggbb.
+_HEX_COLOUR = re.compile(r"^(?:#[0-9a-f]{3}|#[0-9a-f]{6}(?:[0-9a-f]{2})?|0x[0-9a-f]{6})$", re.I)
+# Small numbers that are structure (column counts, indexes), not style. A hard-coded 4.0 padding,
+# 2 columns, repeat_rows 1 or a black/white/yellow channel tuple hides here; the M8 test that the
+# PDF for FakeTemplate honours row_padding, column count and the printer palette covers them.
+_STRUCTURAL = {0, 1, 2, 3, 4}
 _NAMED_COLOUR_OK = {"HexColor", "Color", "toColor"}  # reportlab.lib.colors: anything else is a name
 _FORBIDDEN_IMPORTS = ("reportlab.lib.pagesizes", "reportlab.lib.units")
-# (path under src/roboviva, literal): the one place a literal may stay. 06 section 3 allows the
-# Helvetica family lookup table in the PDF renderer's font module.
+_COMMON_WORDS = {"of"}  # label words too common to be evidence
+# (path under src/roboviva, literal): where a literal may stay. A string entry allows any constant
+# of that file containing it (06 section 3: the Helvetica family table in the PDF font module,
+# with its Bold/Oblique variants); a number entry allows that value.
 ALLOWED_LITERALS: frozenset[tuple[str, object]] = frozenset(
     {("renderers/pdf/fonts.py", "Helvetica")}
 )
 
 
-def _style_literals() -> tuple[set[str], list[float]]:
-    """What only ``templates/classic.py`` may spell, derived from CLASSIC."""
+def _named_colours() -> set[str]:
+    from reportlab.lib import colors  # noqa: TID251 - names only, never rendered
+
+    return {name.lower() for name in colors.getAllNamedColors()}
+
+
+def _style_literals() -> tuple[set[str], re.Pattern[str], list[float]]:
+    """What only ``templates/classic.py`` may spell, derived from CLASSIC.
+
+    Returns the whole-constant strings, a whole-word pattern of the label tokens and the family,
+    and the numbers.
+    """
     dumped = CLASSIC.model_dump()
-    owned = {
-        "family": CLASSIC.typography.family,
-        "size": CLASSIC.layout.size,
-        **{f"label{i}": text for i, text in enumerate(_leaves(dumped["labels"]))},
+    labels = [str(leaf) for leaf in _leaves(dumped["labels"])]
+    words = {
+        word
+        for label in labels
+        for word in re.findall(r"\w+", re.sub(r"\{[^}]*\}", " ", label))
+        if len(word) >= 2 and word not in _COMMON_WORDS
     }
-    strings = {str(v) for v in owned.values()}
+    pattern = re.compile(r"\b(?:" + "|".join(sorted(map(re.escape, words))) + r")\b")
+    strings = {CLASSIC.typography.family.lower(), CLASSIC.layout.size.lower()}
     numbers: list[float] = []
     for leaf in _leaves(dumped):
         if isinstance(leaf, bool):
@@ -443,30 +458,38 @@ def _style_literals() -> tuple[set[str], list[float]]:
             numbers.append(round(leaf / 72, 6))  # the inch spelling of a point value
     numbers += [value for size in PAGE_SIZES_PT.values() for value in size]
     for leaf in _leaves(dumped["colors"]):
-        if isinstance(leaf, str) and _HEX_COLOUR.match(leaf):
+        if isinstance(leaf, str) and _HEX6.match(leaf):
             numbers.append(int(leaf[1:], 16))  # 0xCCCCCC
             numbers.append(round(int(leaf[1:3], 16) / 255, 6))  # a 0..1 channel, e.g. 0.8
-    return strings, numbers
+    return strings, pattern, numbers
 
 
-def _constant_finding(
-    value: object, name: str, strings: set[str], numbers: list[float]
-) -> str | None:
+def _string_finding(value: str, name: str) -> str | None:
+    strings, words, _ = _style_literals()
+    if any(
+        path == name and isinstance(lit, str) and lit in value for path, lit in ALLOWED_LITERALS
+    ):
+        return None
+    folded = value.lower()
+    if folded in strings or CLASSIC.typography.family.lower() in folded:
+        return f"style literal {value!r}"
+    if _HEX_COLOUR.match(value) or folded in _named_colours():
+        return f"colour literal {value!r}"
+    if words.search(value) or any(part in folded for part in ("route #", "page {", "page %")):
+        return f"label text {value!r}"
+    return None
+
+
+def _constant_finding(value: object, name: str, *, structural_slot: bool) -> str | None:
     if isinstance(value, str):
-        folded = value.lower()
-        if (name, value) in ALLOWED_LITERALS:
-            return None
-        if value in strings or folded in {s.lower() for s in strings if len(s) > 3}:
-            return f"style literal {value!r}"
-        if _HEX_COLOUR.match(value):
-            return f"colour literal {value!r}"
-        if any(part in folded for part in ("route #", "page {", "page %")):
-            return f"label text {value!r}"
-    elif (
+        return _string_finding(value, name)
+    if (
         isinstance(value, int | float)
         and not isinstance(value, bool)
         and value not in _STRUCTURAL
-        and any(math.isclose(value, n) for n in numbers)
+        and not structural_slot
+        and (name, value) not in ALLOWED_LITERALS
+        and any(math.isclose(value, n) for n in _style_literals()[2])
     ):
         return f"style number {value!r}"
     return None
@@ -474,8 +497,9 @@ def _constant_finding(
 
 def _import_finding(node: ast.AST) -> str | None:
     if isinstance(node, ast.ImportFrom) and node.module:
-        if node.module.startswith(_FORBIDDEN_IMPORTS):
-            return f"import from {node.module}"
+        for alias in node.names:
+            if f"{node.module}.{alias.name}".startswith(_FORBIDDEN_IMPORTS):
+                return f"import {node.module}.{alias.name}"
         if node.module == "reportlab.lib.colors":
             named = {alias.name for alias in node.names} - _NAMED_COLOUR_OK
             return f"named colours {sorted(named)}" if named else None
@@ -483,19 +507,45 @@ def _import_finding(node: ast.AST) -> str | None:
         for alias in node.names:
             if alias.name.startswith(_FORBIDDEN_IMPORTS):
                 return f"import {alias.name}"
-    if (
-        isinstance(node, ast.Attribute)
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "colors"
-        and node.attr not in _NAMED_COLOUR_OK
-    ):
-        return f"named colour colors.{node.attr}"
     return None
 
 
+def _colour_modules(tree: ast.AST) -> set[str]:
+    """Names bound to ``reportlab.lib.colors`` in a module (``colors`` itself always counts)."""
+    bound = {"colors"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            bound |= {a.asname for a in node.names if a.name == "reportlab.lib.colors" and a.asname}
+        elif isinstance(node, ast.ImportFrom) and node.module == "reportlab.lib":
+            bound |= {a.asname or a.name for a in node.names if a.name == "colors"}
+    return bound
+
+
+def _structural_slots(tree: ast.AST) -> set[int]:
+    """Constants used as ``range()`` arguments or slice bounds: indexes, not style."""
+    slots: set[int] = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "range"
+        ):
+            slots |= {id(arg) for arg in node.args}
+        elif isinstance(node, ast.Slice):
+            slots |= {id(part) for part in (node.lower, node.upper, node.step) if part}
+    return slots
+
+
 def scan_for_style_literals(source: str, name: str) -> list[str]:
-    """Findings in one module: classic-valued constants, colour spellings, style imports."""
-    strings, numbers = _style_literals()
+    """Findings in one module (``name`` is its path under ``src/roboviva``).
+
+    Flags constants (f-string fragments included) that spell a ``CLASSIC`` value: the family and
+    its variants, page size names, label words, colours as hex, ``0x`` or ReportLab names, numbers
+    in points, inches or channel form; imports of ``reportlab.lib.pagesizes``/``units`` in any form;
+    and ReportLab named colours. A syntactic scan cannot follow data flow, so deliberate
+    obfuscation (``"Route " + "#"``, ``6 * 2.4``, ``float("612")``) is out of reach, and the
+    structural numbers 0-4 are exempt.
+    """
     tree = ast.parse(source)
     docstrings = {
         id(node.body[0].value)
@@ -504,14 +554,23 @@ def scan_for_style_literals(source: str, name: str) -> list[str]:
         and node.body
         and isinstance(node.body[0], ast.Expr)
     }
+    slots = _structural_slots(tree)
+    colour_modules = _colour_modules(tree)
     findings: list[str] = []
     for node in ast.walk(tree):
+        found: str | None = None
         if isinstance(node, ast.Constant):
-            found = (
-                None
-                if id(node) in docstrings
-                else _constant_finding(node.value, name, strings, numbers)
+            if id(node) not in docstrings:
+                found = _constant_finding(node.value, name, structural_slot=id(node) in slots)
+        elif (
+            isinstance(node, ast.Attribute)
+            and node.attr not in _NAMED_COLOUR_OK
+            and (
+                (isinstance(node.value, ast.Name) and node.value.id in colour_modules)
+                or ast.unparse(node.value) == "reportlab.lib.colors"
             )
+        ):
+            found = f"named colour {ast.unparse(node)}"
         else:
             found = _import_finding(node)
         if found:
@@ -557,6 +616,23 @@ class TestLiteralsLiveInClassicOnly:
             'footer = "Page {page} of {pages}"',
             'label = f"Route #{rid}"',
             'label = "Route #{id}"',
+            'f"{distance:.1f} mi / {climb} ft"',
+            'x = "<b>Go</b>"',
+            "f'<b><font color=\"{c}\">Go</font></b>'",
+            'f"Page {page} of {pages}"',
+            'f = "Helvetica-Bold"',
+            'f = "Helvetica-Oblique"',
+            "from reportlab.lib import pagesizes",
+            "from reportlab.lib import units",
+            "from reportlab.lib.pagesizes import A4 as paper",
+            "import reportlab.lib.colors as rlc\nx = rlc.yellow",
+            "from reportlab.lib import colors as c\nx = c.yellow",
+            "x = reportlab.lib.colors.yellow",
+            'x = toColor("yellow")',
+            'x = colors.toColor("gray")',
+            'x = HexColor("0xCCCCCC")',
+            'x = "#ff0"',
+            'x = "red"',
         ],
     )
     def test_the_scan_catches_the_spellings(self, line: str) -> None:
@@ -572,6 +648,10 @@ class TestLiteralsLiveInClassicOnly:
             "from reportlab.lib.colors import HexColor",
             'name = "pdf"',
             '"""Docstring mentioning Route # and 612."""',
+            "xs = list(range(10))",
+            "head = rows[:11]",
+            'msg = "unknown source"',
+            "import reportlab.lib.colors as rlc\nx = rlc.HexColor(value)",
         ],
     )
     def test_the_scan_leaves_structure_alone(self, line: str) -> None:
@@ -579,6 +659,7 @@ class TestLiteralsLiveInClassicOnly:
 
     def test_an_allow_listed_literal_passes_only_in_its_file(self) -> None:
         assert scan_for_style_literals('F = "Helvetica"', "renderers/pdf/fonts.py") == []
+        assert scan_for_style_literals('F = "Helvetica-Bold"', "renderers/pdf/fonts.py") == []
         assert scan_for_style_literals('F = "Helvetica"', "renderers/pdf/other.py") != []
 
 
