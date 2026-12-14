@@ -29,9 +29,13 @@ class _Mutable:
 
 
 def _legacy(entries: list[_Mutable]) -> None:
-    """``cue_utils.AdjustStartAndEnd`` line for line (Python 2 semantics of this function)."""
+    """``cue_utils.AdjustStartAndEnd`` line for line (Python 2 semantics of this function).
+
+    The one deliberate difference is the ``index != len(entries) - 1`` guard on the start branch
+    (legacy raised ``IndexError``; KNOWN_DIVERGENCES.md).
+    """
     for index, entry in enumerate(entries):
-        if entry.instruction.lower() == "start":
+        if entry.instruction.lower() == "start" and index != len(entries) - 1:
             entry.absolute_distance = 0.0
             entry.for_distance = entries[1].absolute_distance
             entry.instruction = ""
@@ -140,6 +144,25 @@ def test_an_end_tag_on_the_last_entry_is_ignored_and_the_tag_text_survives() -> 
     assert result[-1].instruction == "end"
 
 
+def test_a_start_tag_on_the_last_entry_is_ignored_and_the_tag_text_survives() -> None:
+    entries = _route(5)
+    assert apply_start_end_tags(entries) == entries
+    assert entries[-1].instruction == "start"
+
+
+def test_a_start_tag_on_a_single_entry_route_is_ignored() -> None:
+    entries = _entries(("start", "only", 0.0, None))
+    assert apply_start_end_tags(entries) == entries
+
+
+def test_a_start_tag_on_the_last_entry_does_not_stop_an_earlier_start_tag() -> None:
+    rows = list(_route(3))
+    rows[5] = rows[5].model_copy(update={"instruction": "start"})
+    result = apply_start_end_tags(rows)
+    assert result[0].description == "foo"
+    assert result[-1].instruction == "start"
+
+
 def test_a_start_tag_on_the_first_entry_gives_the_last_entry_a_negative_for_distance() -> None:
     result = apply_start_end_tags(_route(0))
     assert result[-1].for_distance == -7.0
@@ -184,20 +207,8 @@ def test_the_port_matches_the_legacy_function_on_generated_routes(
         for n, (i, a, f) in enumerate(rows)
     ]
     mutable = [_Mutable(i, f"e{n}", a, f) for n, (i, a, f) in enumerate(rows)]
-    try:
-        _legacy(mutable)
-    except IndexError:
-        expected: list[tuple[str, str, float, float | None]] | None = None
-    else:
-        expected = [
-            (m.instruction, m.description, m.absolute_distance, m.for_distance) for m in mutable
-        ]
-    try:
-        result = apply_start_end_tags(entries)
-    except IndexError:
-        assert expected is None
-        return
-    assert expected is not None
+    _legacy(mutable)
+    result = apply_start_end_tags(entries)
     assert [
         (e.instruction, e.description, e.absolute_distance, e.for_distance) for e in result
-    ] == expected
+    ] == [(m.instruction, m.description, m.absolute_distance, m.for_distance) for m in mutable]

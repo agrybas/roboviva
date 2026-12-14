@@ -11,6 +11,7 @@ STRING_ROUTE_ID = "KNOWN_DIVERGENCES.md#a-string-route-id-is-rejected-even-by-th
 
 UPSTREAM_BLAME = "KNOWN_DIVERGENCES.md#upstream-failures-are-not-reported-as-a-bad-route-id"
 CSV_REMOVED = "KNOWN_DIVERGENCES.md#legacy-only-api-removed"
+START_ON_LAST = "KNOWN_DIVERGENCES.md#a-start-tag-on-the-last-cue-is-ignored-instead-of-raising"
 
 DIVERGENCES: dict[str, str] = {
     # Model (M1)
@@ -29,5 +30,8 @@ DIVERGENCES: dict[str, str] = {
     "test_rwgps_fetch.py::test_csv_endpoint_returns_html_today": CSV_REMOVED,
     "test_rwgps_fetch.py::test_csv_path_produces_no_name_and_no_elevation": CSV_REMOVED,
     "test_rwgps_fetch.py::test_csv_embedded_newline_is_swallowed_not_split": CSV_REMOVED,
+    # [start]/[end] (M5): the last-cue guard
+    "test_cue_utils.py::test_start_tag_on_last_entry_raises_indexerror": START_ON_LAST,
+    "test_cue_utils.py::test_adjust_start_and_end[start_at_last_index]": START_ON_LAST,
     # "<file>::<test>[<param id>]": "KNOWN_DIVERGENCES.md#<anchor>",
 }

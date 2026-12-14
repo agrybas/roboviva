@@ -164,6 +164,17 @@ test_rwgps_fetch.py::test_fetch_csv[not_modified_304], test_rwgps_fetch.py::test
 test_rwgps_fetch.py::test_csv_endpoint_returns_html_today, test_rwgps_fetch.py::test_csv_path_produces_no_name_and_no_elevation,
 test_rwgps_fetch.py::test_csv_embedded_newline_is_swallowed_not_split.
 
+### A `[start]` tag on the last cue is ignored instead of raising
+
+**Legacy:** a `[start]` tag on the final cue raised `IndexError` (the `start` branch of `AdjustStartAndEnd` read the entry after it
+without the guard the `end` branch has); the rider saw a failure page for a sheet that was merely tagged oddly.
+**Rewrite:** the branch is guarded like the `end` branch: the tag is ignored, the sheet is produced, and the tag text stays in the
+Go column of that row (as an `[end]` on the last cue already did). Every other emergent behaviour of the function is unchanged.
+**Why:** an unguarded index ("Almost certainly fix").
+**Affects:** riders who tag the final cue `[start]`: they get a sheet instead of an error page.
+**Tests (strict xfail):** test_cue_utils.py::test_start_tag_on_last_entry_raises_indexerror,
+test_cue_utils.py::test_adjust_start_and_end[start_at_last_index].
+
 <!--
 Template:
 

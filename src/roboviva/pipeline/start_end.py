@@ -34,13 +34,15 @@ def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
     RideWithGPS provider leaves a custom ``[tag]`` there).  Legacy behaviour is kept, including
     the cases that look accidental: the loop sees the list it is shortening, a ``[start]`` on
     the first entry gives the last entry a negative ``for_distance``, and an ``[end]`` on the last
-    entry is left alone (its tag text stays in ``instruction``).
+    entry is left alone (its tag text stays in ``instruction``).  A ``[start]`` on the last entry
+    is left alone in the same way (legacy raised ``IndexError``: accepted divergence, see
+    harness/KNOWN_DIVERGENCES.md).
     """
     work = list(entries)
     index = 0
     while index < len(work):  # legacy enumerate() over the live list: it sees the deletions
         tag = work[index].instruction.lower()
-        if tag == "start":
+        if tag == "start" and index != len(work) - 1:  # guarded like "end" (legacy: IndexError)
             _set(work, index, absolute_distance=0.0)
             _set(work, index, for_distance=work[1].absolute_distance)
             _set(work, index, instruction=Instruction.NONE.value)
