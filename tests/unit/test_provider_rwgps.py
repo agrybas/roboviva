@@ -278,7 +278,9 @@ def test_no_message_leaks_the_url_or_the_key() -> None:
         assert "http://" not in shown
 
 
-@pytest.mark.parametrize("key", ["", "abc", "1/2", "0x10", "1234567890123", "-1", "1 ", "١٢٣"])
+@pytest.mark.parametrize(
+    "key", ["", "0", "000", "abc", "1/2", "0x10", "1234567890123", "-1", "1 ", "١٢٣"]
+)
 def test_a_hand_built_reference_is_checked_again(key: str) -> None:
     from roboviva.contract import SourceRef
 

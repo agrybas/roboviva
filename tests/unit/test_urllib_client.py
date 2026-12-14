@@ -613,3 +613,11 @@ def test_nothing_but_http_errors_escapes_get(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(urllib.request.OpenerDirector, "open", boom)
     with pytest.raises(HttpError):
         make_client().get(request("http://127.0.0.1:9/"))
+
+
+def test_importing_roboviva_net_does_not_load_the_stdlib_network_modules() -> None:
+    import subprocess
+    import sys
+
+    code = "import sys, roboviva.net; sys.exit('urllib.request' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0

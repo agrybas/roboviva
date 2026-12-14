@@ -11,6 +11,7 @@ NotImplementedError for a missing method, which is the intended failure.
 from __future__ import annotations
 
 import contextlib
+import functools
 import ipaddress
 import socket
 import sys
@@ -67,8 +68,8 @@ def _is_loopback(address: object) -> bool:
 def _network_guard() -> Iterator[None]:
     """Fail any connect to a non-loopback address while an operation runs (06 section 6.2).
 
-    Held per operation rather than per session so the opt-in ``live`` tests, which use urllib
-    themselves, are unaffected.
+    Held per operation (``Ops.__init__`` wraps every public one) rather than per session, so the
+    opt-in ``live`` tests, which use urllib themselves, are unaffected.
     """
     real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
 
@@ -90,7 +91,26 @@ def _network_guard() -> Iterator[None]:
 
 
 class Ops:
-    """One method per harness operation; public methods are the operation names."""
+    """One method per harness operation; public methods are the operation names.
+
+    Every public operation runs under the loopback-only network guard, so a future operation
+    cannot forget it.
+    """
+
+    def __init__(self) -> None:
+        for name in dir(type(self)):
+            method = getattr(self, name)
+            if not name.startswith("_") and callable(method):
+                setattr(self, name, self._guarded(method))
+
+    @staticmethod
+    def _guarded(method: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(method)
+        def run(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401 - operations take JSON
+            with _network_guard():
+                return method(*args, **kwargs)
+
+        return run
 
     def ping(self) -> dict[str, Any]:
         """Report the interpreter and the installed rewrite."""
@@ -164,12 +184,11 @@ class Ops:
             env["ROBOVIVA_RWGPS_API_KEY"] = "None" if api_key is None else api_key
         settings = Settings.from_env(env)  # an explicit mapping: the host environment is ignored
         services = Services.from_env(settings=settings, http=http)
-        with _network_guard():
-            try:
-                _, _, outcome = fetch_route(str(route_id), services, validator=etag)
-            except RobovivaError as exc:
-                error = self._legacy_error(exc, route_id, settings.http_attempts)
-                return {"ok": False, "error": error, "requests": http.requests}
+        try:
+            _, _, outcome = fetch_route(str(route_id), services, validator=etag)
+        except RobovivaError as exc:
+            error = self._legacy_error(exc, route_id, settings.http_attempts)
+            return {"ok": False, "error": error, "requests": http.requests}
         route = outcome.route.model_dump(mode="json") if isinstance(outcome, Fetched) else None
         return {"ok": True, "etag": outcome.validator, "route": route, "requests": http.requests}
 

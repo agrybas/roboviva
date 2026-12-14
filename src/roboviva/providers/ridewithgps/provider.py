@@ -30,7 +30,10 @@ if TYPE_CHECKING:
 
 __all__ = ["RideWithGpsProvider"]
 
-_SCHEME = "http"  # H1: kept for parity; RideWithGPS redirects to https. One constant to flip.
+# H1: kept for parity; RideWithGPS redirects to https. One constant to flip. H1 also says to move
+# to https when credentials exist: until then a configured api key travels in clear on the
+# first hop.
+_SCHEME = "http"
 _HOST = "ridewithgps.com"
 _KEY = re.compile(r"[1-9][0-9]{0,11}", re.ASCII)  # positive, canonical
 
