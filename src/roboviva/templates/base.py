@@ -76,11 +76,13 @@ class ColorScheme(Model):
     yellow_row: HexColor
     printer: PrinterPalette | None = None
 
+    def palette(self, *, printer: bool) -> "ColorScheme | PrinterPalette":
+        """The colours in force: the printer palette when asked for and present, else these."""
+        return self.printer if printer and self.printer is not None else self
+
     def row_background(self, color: Color, *, printer: bool) -> HexColor | None:
         """The background of a row of this colour; ``None`` for ``Color.NONE``."""
-        palette: ColorScheme | PrinterPalette = (
-            self.printer if printer and self.printer is not None else self
-        )
+        palette = self.palette(printer=printer)
         match color:
             case Color.GRAY:
                 return palette.gray_row

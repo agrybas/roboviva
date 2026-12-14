@@ -60,7 +60,7 @@ def test_a_registered_renderer_serves_its_medium(world: World) -> None:
     assert result.filename == "1.fake-txt.txt"
     assert result.content_type == "text/plain; charset=utf-8"
     assert result.data is not None
-    assert result.data.decode().splitlines()[0] == "Sample route"
+    assert result.data.decode().splitlines()[0] == "Sample route (2.5 km)"  # the fake's labels
 
 
 def test_renderer_registry_errors_name_the_available_formats(world: World) -> None:

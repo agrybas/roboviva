@@ -187,7 +187,7 @@ FAKE_A4 = FakeTemplate()
 
 
 class FakeRenderer:
-    """Medium ``txt``: the title and one text line per row."""
+    """Medium ``txt``: the header lines and one text line per row (Go, At, On, For)."""
 
     name: ClassVar[str] = "txt"
     content_type: ClassVar[str] = "text/plain; charset=utf-8"
@@ -196,7 +196,10 @@ class FakeRenderer:
 
     def render(self, sheet: CueSheet) -> bytes:
         """The sheet as UTF-8 text."""
-        return "\n".join([sheet.title, *sheet.rows]).encode("utf-8")
+        header = sheet.header
+        rows = (" | ".join((r.go, r.at, r.on, r.for_)) for r in sheet.table.rows)
+        lines = [header.left or "", header.right, *rows]
+        return "\n".join(lines).encode("utf-8")
 
 
 class CountingRenderer:

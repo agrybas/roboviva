@@ -1,22 +1,360 @@
 {
+  "$defs": {
+    "ColumnSpec": {
+      "additionalProperties": false,
+      "description": "One table column; ``width`` None means auto.",
+      "properties": {
+        "align": {
+          "enum": [
+            "LEFT",
+            "CENTER",
+            "RIGHT"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Width"
+        },
+        "wrap": {
+          "title": "Wrap",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "align",
+        "width",
+        "wrap"
+      ],
+      "title": "ColumnSpec",
+      "type": "object"
+    },
+    "CueRow": {
+      "additionalProperties": false,
+      "description": "One cue: the background and the four cells.",
+      "properties": {
+        "at": {
+          "pattern": "^-?\\d+\\.\\d$",
+          "title": "At",
+          "type": "string"
+        },
+        "background": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9A-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Background"
+        },
+        "for": {
+          "pattern": "^(-?\\d+\\.\\d)?$",
+          "title": "For",
+          "type": "string"
+        },
+        "go": {
+          "title": "Go",
+          "type": "string"
+        },
+        "on": {
+          "title": "On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "background",
+        "go",
+        "at",
+        "on",
+        "for"
+      ],
+      "title": "CueRow",
+      "type": "object"
+    },
+    "FontSpec": {
+      "additionalProperties": false,
+      "description": "The logical body font family and size; the renderer resolves the family.",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "size"
+      ],
+      "title": "FontSpec",
+      "type": "object"
+    },
+    "FooterSpec": {
+      "additionalProperties": false,
+      "description": "The running footer; ``center`` holds the page-number placeholders.",
+      "properties": {
+        "center": {
+          "title": "Center",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center",
+        "size"
+      ],
+      "title": "FooterSpec",
+      "type": "object"
+    },
+    "GridSpec": {
+      "additionalProperties": false,
+      "description": "The table rules.",
+      "properties": {
+        "color": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Color",
+          "type": "string"
+        },
+        "width": {
+          "title": "Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "color"
+      ],
+      "title": "GridSpec",
+      "type": "object"
+    },
+    "HeadRow": {
+      "additionalProperties": false,
+      "description": "The table head, repeated on every page.",
+      "properties": {
+        "background": {
+          "pattern": "^#[0-9A-F]{6}$",
+          "title": "Background",
+          "type": "string"
+        },
+        "cells": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "background",
+        "cells"
+      ],
+      "title": "HeadRow",
+      "type": "object"
+    },
+    "HeaderSpec": {
+      "additionalProperties": false,
+      "description": "The running header: ``left`` is absent for an unnamed route.",
+      "properties": {
+        "left": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Left"
+        },
+        "right": {
+          "title": "Right",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "size"
+      ],
+      "title": "HeaderSpec",
+      "type": "object"
+    },
+    "Margins": {
+      "additionalProperties": false,
+      "description": "Page margins in points.",
+      "properties": {
+        "bottom": {
+          "minimum": 0,
+          "title": "Bottom",
+          "type": "number"
+        },
+        "left": {
+          "minimum": 0,
+          "title": "Left",
+          "type": "number"
+        },
+        "right": {
+          "minimum": 0,
+          "title": "Right",
+          "type": "number"
+        },
+        "top": {
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ],
+      "title": "Margins",
+      "type": "object"
+    },
+    "PageSpec": {
+      "additionalProperties": false,
+      "description": "Page size and margins in points, and the text columns (frames) per page.",
+      "properties": {
+        "columns": {
+          "title": "Columns",
+          "type": "integer"
+        },
+        "margins": {
+          "$ref": "#/$defs/Margins"
+        },
+        "size": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Size",
+          "type": "array"
+        }
+      },
+      "required": [
+        "size",
+        "margins",
+        "columns"
+      ],
+      "title": "PageSpec",
+      "type": "object"
+    },
+    "TableSpec": {
+      "additionalProperties": false,
+      "description": "The table: geometry, head and rows.",
+      "properties": {
+        "align": {
+          "enum": [
+            "LEFT",
+            "CENTER",
+            "RIGHT"
+          ],
+          "title": "Align",
+          "type": "string"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/ColumnSpec"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "grid": {
+          "$ref": "#/$defs/GridSpec"
+        },
+        "head": {
+          "$ref": "#/$defs/HeadRow"
+        },
+        "repeat_rows": {
+          "title": "Repeat Rows",
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/CueRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "align",
+        "columns",
+        "grid",
+        "repeat_rows",
+        "head",
+        "rows"
+      ],
+      "title": "TableSpec",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
   "description": "The medium-independent intermediate a renderer consumes.",
   "properties": {
-    "rows": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Rows",
-      "type": "array"
+    "font": {
+      "$ref": "#/$defs/FontSpec"
     },
-    "title": {
-      "title": "Title",
-      "type": "string"
+    "footer": {
+      "$ref": "#/$defs/FooterSpec"
+    },
+    "header": {
+      "$ref": "#/$defs/HeaderSpec"
+    },
+    "page": {
+      "$ref": "#/$defs/PageSpec"
+    },
+    "table": {
+      "$ref": "#/$defs/TableSpec"
     }
   },
   "required": [
-    "title",
-    "rows"
+    "page",
+    "font",
+    "header",
+    "footer",
+    "table"
   ],
   "title": "CueSheet",
   "type": "object"
