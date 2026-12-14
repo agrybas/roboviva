@@ -34,6 +34,10 @@ try:
     from roboviva.providers.ridewithgps import rules
     from roboviva.services import Services
     from roboviva.settings import Settings
+    from roboviva.sheet import markup
+    from roboviva.sheet.builder import build_sheet
+    from roboviva.sheet.rows import build_row
+    from roboviva.templates.classic import CLASSIC
 except ImportError as exc:  # pragma: no cover - environment error
     raise ImportError(
         "the rewrite is not installed in this environment. Build it and install the wheel: "
@@ -222,6 +226,26 @@ class Ops:
                 return {"type": "KeyError", "message": str(KeyError(key))}
             case _:
                 return {"type": type(exc).__name__, "message": exc.message}
+
+    def paragraph_markup(self, text: str) -> str:
+        """Rider text as markup: escaped, then given emphasis."""
+        return markup.paragraph_markup(text)
+
+    def instruction_markup(self, instruction: str, modifier: str) -> str:
+        """The Go cell of an instruction and modifier."""
+        return markup.instruction_markup(instruction, modifier)
+
+    def row_background(self, color: str) -> str | None:
+        """The ``classic`` row background of a colour name, or None."""
+        return CLASSIC.colors.row_background(Color(color), printer=CLASSIC.layout.printer_friendly)
+
+    def cue_row(self, entry: dict[str, Any]) -> dict[str, Any]:
+        """One entry as a ``classic`` table row."""
+        return build_row(Entry.model_validate(entry), CLASSIC).model_dump(mode="json")
+
+    def cue_sheet(self, route: dict[str, Any]) -> dict[str, Any]:
+        """The whole ``classic`` cue sheet of a route (the default template)."""
+        return build_sheet(Route.model_validate(route)).model_dump(mode="json")
 
     def close(self) -> None:
         """Release anything the operations hold (nothing yet)."""

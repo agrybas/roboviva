@@ -46,9 +46,9 @@ def test_ping_reports_python_and_version(harness: SimpleNamespace) -> None:
 
 
 def test_unimplemented_operation_is_not_implemented_error(harness: SimpleNamespace) -> None:
-    sut = harness.sut.Sut(harness.sut.make_backend("new"))
-    with pytest.raises(NotImplementedError, match="'paragraph_markup'"):
-        sut.paragraph_markup("x")
+    backend = harness.sut.make_backend("new")  # an operation no milestone defines
+    with pytest.raises(NotImplementedError, match="'no_such_operation'"):
+        backend.call("no_such_operation")
 
 
 def test_private_names_are_not_operations(harness: SimpleNamespace) -> None:
