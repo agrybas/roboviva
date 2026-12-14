@@ -9,5 +9,8 @@ __all__ = ["finalize_route"]
 
 
 def finalize_route(route: Route) -> Route:
-    """Run every neutral stage over a route (today: the ``[start]``/``[end]`` tags)."""
+    """Run every neutral stage over a route (today: the ``[start]``/``[end]`` tags).
+
+    Call it exactly once per fetched route: the stages are not idempotent.
+    """
     return route.model_copy(update={"entries": apply_start_end_tags(route.entries)})

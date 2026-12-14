@@ -177,16 +177,21 @@ test_cue_utils.py::test_adjust_start_and_end[start_at_last_index].
 
 ### Two `[start]` tags no longer delete a cue
 
-**Legacy:** with two `[start]` tags the loop, deleting from the list it iterated, promoted both: the second overwrote the first
-one's slot and removed another, so six cues came out as four and the first tagged cue vanished without a message.
-**Rewrite:** the later tag wins and is promoted as before; the earlier tagged cue stays where it was as an ordinary row (its
-distances and text unchanged, the tag text cleared from the Go column). The same holds for three or more tags. A tag on the
-last cue is ignored (see above) and does not demote an earlier one. A tagged cue in the first slot is still replaced when a later
-tag is promoted, because slot 0 is the row a promotion replaces.
+**Legacy:** with two non-adjacent `[start]` tags the loop, deleting from the list it iterated, promoted both: the second
+overwrote the first one's slot and removed another, so six cues came out as four and the first tagged cue vanished without a
+message. With two adjacent tags no cue was lost: the earlier tag won and the later one printed a stray `start` in the Go column.
+**Rewrite:** exactly one tag is promoted. It is the latest tag that the loop reaches; the loop still skips the cue right after
+a deletion, so when an applied `[end]` sits before the later tag, the later tag is skipped as in legacy and the next earlier tag
+is promoted instead. Every other tagged cue stays where it was as an ordinary row: distances, text, note and row colour are
+unchanged and the Go column is blank (the original turn letter was overwritten by the tag at parse time and cannot be
+recovered). The same holds for three or more tags, and adjacent tags now promote the later one. A tag on the last cue is ignored
+(see above) and does not demote an earlier one. A tagged cue in the first slot is still replaced when another tag is promoted,
+because slot 0 is the row a promotion replaces. An `[end]` between two `[start]` tags behaves as in legacy.
 **Why:** silent data loss ("Almost certainly fix").
-**Affects:** riders who tag more than one cue `[start]`: no cue is lost any more.
+**Affects:** riders who tag more than one cue `[start]`: no cue is lost any more (except one tagged into slot 0, which a
+provider cannot produce).
 **Tests (strict xfail):** test_cue_utils.py::test_two_start_tags_silently_drop_an_entry,
-test_cue_utils.py::test_adjust_start_and_end[two_start_tags].
+test_cue_utils.py::test_adjust_start_and_end[two_start_tags]. Unit tests: tests/unit/test_start_end.py.
 
 <!--
 Template:

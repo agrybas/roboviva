@@ -31,6 +31,7 @@ from roboviva.errors import (
     StorageFailed,
 )
 from roboviva.events import Event, Stage
+from roboviva.model import Entry, Route
 from roboviva.ports import (
     META_FINGERPRINT,
     META_STORED_AT,
@@ -573,6 +574,35 @@ class TestDefaultServices:
         monkeypatch.setitem(sys.modules, "roboviva.net.urllib_client", None)
         with pytest.raises(ConfigurationError, match="default HTTP client could not be loaded"):
             generate(_request())
+
+
+def _tagged_route() -> Route:
+    """Start, a ``[start]``-tagged cue, a turn and the end: finalizing leaves three rows."""
+    rows = [("", "Start of route", 0.0, 1.0), ("start", "Real start", 1.0, 1.0),
+            ("L", "Main St.", 2.0, 1.0), ("", "End of route", 3.0, None)]  # fmt: skip
+    entries = tuple(
+        Entry(instruction=i, description=d, absolute_distance=a, for_distance=f)
+        for i, d, a, f in rows
+    )
+    return Route(entries=entries, length_mi=3.0, id=7)
+
+
+class TestFinalizeIsApplied:
+    def test_generate_finalizes_the_route_before_building_the_sheet(self, world: World) -> None:
+        world.provider.routes["7"] = _tagged_route()
+        generate(_request("fake:7"), world.svc)
+        start = next(e for e in world.events if e.stage is Stage.RENDER_START)
+        assert start.detail["entries"] == 3
+
+    def test_fetch_route_finalizes_the_route(self, world: World) -> None:
+        world.provider.routes["7"] = _tagged_route()
+        *_, outcome = fetch_route("fake:7", world.svc)
+        assert isinstance(outcome, Fetched)
+        assert [e.description for e in outcome.route.entries] == [
+            "Real start",
+            "Main St.",
+            "End of route",
+        ]
 
 
 class TestFetchRoute:

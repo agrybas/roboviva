@@ -76,6 +76,7 @@ def _no_event(event: Event) -> None:
 def _fetched(outcome: FetchOutcome) -> FetchOutcome:
     """Apply the provider-neutral stages to a fetched route; a ``NotModified`` has no route."""
     if isinstance(outcome, Fetched):
+        # exactly once per fetched route (the stages are not idempotent)
         return Fetched(route=finalize_route(outcome.route), validator=outcome.validator)
     return outcome
 
@@ -152,7 +153,7 @@ def _generate(request: Request, svc: Services) -> Result:
         if not isinstance(outcome, Fetched):
             raise InternalError(_INTERNAL_MESSAGE, detail=_UNCONDITIONAL)
 
-    route = finalize_route(outcome.route)
+    route = finalize_route(outcome.route)  # exactly once; generate does not use fetch_route
     sheet = build_sheet(route, template)
     label = f"{ref.provider}/{ref.key}"
     emit(

@@ -580,7 +580,7 @@ renderers.get(template.medium).render ──▶ bytes       # ReportLab for medi
 `apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]` ports `AdjustStartAndEnd` loop-for-loop on a local working list
 (`list[Entry]`, mutations expressed as `entries[i] = replace(entries[i], ...)`). Trap: legacy mutates entries **in place through
 aliases** (`route.entries[0] = entry` followed by `del route.entries[index]`, `prev_entry` may be the same object as a just-replaced
-one). The port must re-read from the list after each store instead of holding stale references; the 40-odd cases in
+one). The port must re-read from the list after each store instead of holding stale references; the 14 cases in
 `corpus/model/adjust_start_end.json` are the oracle for this and must pass before any fix is applied.
 Fixes (accepted, "Almost certainly fix"), each isolated in its own commit so the divergence entry names one test:
 1. `[start]` on the last entry: guard `index + 1 < len` like the `end` branch (no `IndexError`). Legacy test `test_start_tag_on_last_entry_raises_indexerror` → strict-xfail.

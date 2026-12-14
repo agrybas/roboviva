@@ -27,38 +27,19 @@ def _set(work: list[Entry], index: int, **changes: Any) -> None:  # noqa: ANN401
     work[index] = work[index].model_copy(update=changes)
 
 
-def _demote_earlier_starts(work: list[Entry]) -> list[Entry]:
-    """Make every ``[start]`` tag but the last usable one an ordinary row (the later tag wins).
-
-    Legacy promoted each tag in turn, and the second promotion overwrote the first one's slot and
-    deleted another, so a cue vanished.  A demoted entry keeps its place, distances and text; only
-    the tag text in ``instruction`` goes, so it prints as a plain row (blank Go column) rather
-    than a stray "start".  A tag on the last entry is not usable (it is ignored, see the guard in
-    ``apply_start_end_tags``) and does not demote an earlier one.
-    """
-    usable = [i for i, entry in enumerate(work[:-1]) if entry.instruction.lower() == "start"]
-    for index in usable[:-1]:
-        _set(work, index, instruction=Instruction.NONE.value)
-    return work
+def _usable_starts(work: Sequence[Entry]) -> list[int]:
+    """Indexes of the ``[start]`` tags the loop may act on (not the last entry)."""
+    return [i for i, entry in enumerate(work[:-1]) if entry.instruction.lower() == "start"]
 
 
-def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
-    """Return ``entries`` with ``[start]``/``[end]`` tagged cues moved onto the route's ends.
-
-    A tag is an entry whose ``instruction`` is ``start`` or ``end`` in any letter case (the
-    RideWithGPS provider leaves a custom ``[tag]`` there).  Legacy behaviour is kept, including
-    the cases that look accidental: the loop sees the list it is shortening, a ``[start]`` on
-    the first entry gives the last entry a negative ``for_distance``, and an ``[end]`` on the last
-    entry is left alone (its tag text stays in ``instruction``).  A ``[start]`` on the last entry
-    is left alone in the same way (legacy raised ``IndexError``: accepted divergence, see
-    harness/KNOWN_DIVERGENCES.md).  With several ``[start]`` tags the last one wins and the earlier
-    tagged entries stay as ordinary rows (legacy silently dropped a cue; accepted divergence).
-    """
-    work = _demote_earlier_starts(list(entries))
+def _run(work: list[Entry]) -> tuple[list[Entry], bool]:
+    """The legacy loop over ``work`` (modified); True when a ``[start]`` was promoted."""
+    promoted = False
     index = 0
     while index < len(work):  # legacy enumerate() over the live list: it sees the deletions
         tag = work[index].instruction.lower()
         if tag == "start" and index != len(work) - 1:  # guarded like "end" (legacy: IndexError)
+            promoted = True
             _set(work, index, absolute_distance=0.0)
             _set(work, index, for_distance=work[1].absolute_distance)
             _set(work, index, instruction=Instruction.NONE.value)
@@ -77,4 +58,35 @@ def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
             _set(work, index - 1, for_distance=next_distance - work[index - 1].absolute_distance)
             del work[index]
         index += 1
-    return tuple(work)
+    return work, promoted
+
+
+def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
+    """Return ``entries`` with ``[start]``/``[end]`` tagged cues moved onto the route's ends.
+
+    A tag is an entry whose ``instruction`` is ``start`` or ``end`` in any letter case (the
+    RideWithGPS provider leaves a custom ``[tag]`` there).  Legacy behaviour is kept, including
+    the cases that look accidental: the loop sees the list it is shortening (so the entry after a
+    deletion is skipped), a ``[start]`` on the first entry gives the last entry a negative
+    ``for_distance``, and an ``[end]`` on the last entry is left alone (its tag text stays in
+    ``instruction``).  A ``[start]`` on the last entry is left alone in the same way (legacy raised
+    ``IndexError``: accepted divergence, see harness/KNOWN_DIVERGENCES.md).
+
+    With several ``[start]`` tags exactly one is promoted and the others stay as ordinary rows
+    with a blank Go column (legacy silently dropped a cue; accepted divergence).  The winner is
+    the latest tag that the loop actually reaches: an applied ``[end]`` before a tag makes the
+    loop skip it, as in legacy, and then the next earlier tag wins instead.  Apply this exactly
+    once per fetched route; a second pass would promote a tag the first one skipped.
+    """
+    usable = _usable_starts(entries)
+    first: tuple[list[Entry], bool] | None = None
+    for winner in reversed(usable):
+        work = list(entries)
+        for index in usable:
+            if index != winner:
+                _set(work, index, instruction=Instruction.NONE.value)
+        result, promoted = _run(work)
+        if promoted:
+            return tuple(result)
+        first = first or (result, promoted)
+    return tuple(first[0] if first else _run(list(entries))[0])
