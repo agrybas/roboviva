@@ -168,7 +168,8 @@ type = "forbidden"
 source_modules = ["roboviva.templates"]
 forbidden_modules = ["roboviva.pipeline", "roboviva.providers", "roboviva.sheet",
                      "roboviva.renderers", "roboviva.net", "roboviva.stores", "roboviva.api",
-                     "roboviva.services"]
+                     "roboviva.services", "roboviva.contract", "roboviva.settings",
+                     "roboviva.events", "roboviva.ports", "reportlab", "PIL", "truststore"]
 
 [[tool.importlinter.contracts]]
 name = "the net client is a leaf"

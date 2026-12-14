@@ -3,8 +3,8 @@
 """The built-in ``classic`` template: the legacy two-column Letter cue sheet (02 section 11.4).
 
 This module is the only home of the legacy geometry and style literals. The page, font, grid,
-colour, column and label values are pinned by the parity goldens (``harness/golden/approval``)
-and come from the legacy LaTeX preamble (``legacy/roboviva/latex.py``): ``letterpaper`` with
+colour, column and label values are pinned by the parity goldens (``harness/golden/approval``),
+which derive from the legacy LaTeX preamble (``legacy/roboviva/latex.py``): ``letterpaper`` with
 0.20in side margins, 0.7in top and 0.25in bottom margin, 11 pt helvet, ``\\small`` header and
 ``\\footnotesize`` footer, ``p{0.30in}`` and ``p{2.25in}`` columns, a 0.4 pt rule, ``\\twocolumn``
 (10 pt ``\\columnsep``) and the gray 0.8 / yellow row colours. ``row_padding`` and

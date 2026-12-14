@@ -2,9 +2,12 @@
 # Copyright (C) 2026 Roboviva contributors
 """Template models and the template registry (the builder arrives with M7)."""
 
+import ast
+import math
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -354,17 +357,35 @@ class TestClassic:
             values.pop("row_backgrounds")
         assert all(values == everything[0] for values in everything)
 
+    def test_italics_units_notes_and_elevation_equal_the_golden_sheets(self) -> None:
+        texts = [path.read_text() for path in _goldens()]
+        headers = [
+            line
+            for text in texts
+            for line in text.splitlines()
+            if line.startswith(("header.left", "header.right"))
+        ]
+        stats = [
+            m for line in headers if (m := re.search(r"\(([\d.]+) (\w+)(?: / \d+ (\w+))?\)", line))
+        ]
+        assert {m[2] for m in stats} == {CLASSIC.labels.distance_unit}
+        assert {m[3] for m in stats if m[3]} == {CLASSIC.labels.climb_unit}
+        assert CLASSIC.density.show_elevation  # a climb figure is present in some header
+        assert all(re.search(r"<i>.*</i>$", line) for line in headers if "None" not in line)
+        assert CLASSIC.typography.header_italic
+        assert all(re.search(r"<i>.*</i>$", line) for text in texts for line in text.splitlines()
+                   if line.startswith("footer.center"))  # fmt: skip
+        assert CLASSIC.typography.footer_italic
+        assert any("<br/><i>" in text for text in texts)  # a note line under the On cell
+        assert CLASSIC.density.show_notes
+
     def test_unpinned_parameters(self) -> None:
-        # Not in any golden: LaTeX's default \columnsep, the 02 11.4 padding and glyph scale,
-        # the legacy units, and the fixed (non-printer) look.
+        # In no golden. column_gap is LaTeX's default \columnsep (the legacy preamble sets none);
+        # row_padding and symbol_scale are the 02 section 11.4 values (see the M8 carry-forward).
         assert CLASSIC.layout.column_gap == 10
         assert CLASSIC.density.row_padding == 4.0
         assert CLASSIC.typography.symbol_scale == 1.25
-        assert (CLASSIC.typography.header_italic, CLASSIC.typography.footer_italic) == (True, True)
-        assert (CLASSIC.labels.distance_unit, CLASSIC.labels.climb_unit) == ("mi", "ft")
         assert CLASSIC.density.level == "normal"
-        assert CLASSIC.density.show_notes
-        assert CLASSIC.density.show_elevation
         assert not CLASSIC.layout.printer_friendly
         assert CLASSIC.colors.printer is None
 
@@ -375,27 +396,190 @@ class TestClassic:
         assert sum(c.width or 0 for c in layout.table_columns) < frame
 
 
+def _leaves(value: Any) -> Iterator[Any]:
+    """Every scalar leaf of a dumped template."""
+    if isinstance(value, dict):
+        for item in value.values():
+            yield from _leaves(item)
+    elif isinstance(value, list | tuple):
+        for item in value:
+            yield from _leaves(item)
+    elif value is not None:
+        yield value
+
+
+_HEX_COLOUR = re.compile(r"^#[0-9a-f]{6}(?:[0-9a-f]{2})?$", re.IGNORECASE)
+_STRUCTURAL = {
+    0,
+    1,
+    2,
+    3,
+    4,
+}  # small numbers that are structure (column counts, indexes), not style
+_NAMED_COLOUR_OK = {"HexColor", "Color", "toColor"}  # reportlab.lib.colors: anything else is a name
+_FORBIDDEN_IMPORTS = ("reportlab.lib.pagesizes", "reportlab.lib.units")
+# (path under src/roboviva, literal): the one place a literal may stay. 06 section 3 allows the
+# Helvetica family lookup table in the PDF renderer's font module.
+ALLOWED_LITERALS: frozenset[tuple[str, object]] = frozenset(
+    {("renderers/pdf/fonts.py", "Helvetica")}
+)
+
+
+def _style_literals() -> tuple[set[str], list[float]]:
+    """What only ``templates/classic.py`` may spell, derived from CLASSIC."""
+    dumped = CLASSIC.model_dump()
+    owned = {
+        "family": CLASSIC.typography.family,
+        "size": CLASSIC.layout.size,
+        **{f"label{i}": text for i, text in enumerate(_leaves(dumped["labels"]))},
+    }
+    strings = {str(v) for v in owned.values()}
+    numbers: list[float] = []
+    for leaf in _leaves(dumped):
+        if isinstance(leaf, bool):
+            continue
+        if isinstance(leaf, int | float) and leaf not in _STRUCTURAL:
+            numbers.append(float(leaf))
+            numbers.append(round(leaf / 72, 6))  # the inch spelling of a point value
+    numbers += [value for size in PAGE_SIZES_PT.values() for value in size]
+    for leaf in _leaves(dumped["colors"]):
+        if isinstance(leaf, str) and _HEX_COLOUR.match(leaf):
+            numbers.append(int(leaf[1:], 16))  # 0xCCCCCC
+            numbers.append(round(int(leaf[1:3], 16) / 255, 6))  # a 0..1 channel, e.g. 0.8
+    return strings, numbers
+
+
+def _constant_finding(
+    value: object, name: str, strings: set[str], numbers: list[float]
+) -> str | None:
+    if isinstance(value, str):
+        folded = value.lower()
+        if (name, value) in ALLOWED_LITERALS:
+            return None
+        if value in strings or folded in {s.lower() for s in strings if len(s) > 3}:
+            return f"style literal {value!r}"
+        if _HEX_COLOUR.match(value):
+            return f"colour literal {value!r}"
+        if any(part in folded for part in ("route #", "page {", "page %")):
+            return f"label text {value!r}"
+    elif (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and value not in _STRUCTURAL
+        and any(math.isclose(value, n) for n in numbers)
+    ):
+        return f"style number {value!r}"
+    return None
+
+
+def _import_finding(node: ast.AST) -> str | None:
+    if isinstance(node, ast.ImportFrom) and node.module:
+        if node.module.startswith(_FORBIDDEN_IMPORTS):
+            return f"import from {node.module}"
+        if node.module == "reportlab.lib.colors":
+            named = {alias.name for alias in node.names} - _NAMED_COLOUR_OK
+            return f"named colours {sorted(named)}" if named else None
+    if isinstance(node, ast.Import):
+        for alias in node.names:
+            if alias.name.startswith(_FORBIDDEN_IMPORTS):
+                return f"import {alias.name}"
+    if (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "colors"
+        and node.attr not in _NAMED_COLOUR_OK
+    ):
+        return f"named colour colors.{node.attr}"
+    return None
+
+
+def scan_for_style_literals(source: str, name: str) -> list[str]:
+    """Findings in one module: classic-valued constants, colour spellings, style imports."""
+    strings, numbers = _style_literals()
+    tree = ast.parse(source)
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+    }
+    findings: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant):
+            found = (
+                None
+                if id(node) in docstrings
+                else _constant_finding(node.value, name, strings, numbers)
+            )
+        else:
+            found = _import_finding(node)
+        if found:
+            findings.append(f"{name}:{getattr(node, 'lineno', 0)}: {found}")
+    return findings
+
+
 class TestLiteralsLiveInClassicOnly:
     """No page, colour or label literal in ``sheet/`` or ``renderers/`` (06 section 3)."""
 
-    PATTERNS = (
-        re.compile(r"#[0-9A-Fa-f]{6}\b"),  # a colour value (a regex such as {6} has no digits)
-        re.compile(r"(?<![\w.])(?:14\.4|50\.4|21\.6|612|792|595\.2756|841\.8898)(?![\w.])"),
-        re.compile(r"Route #|Page \{page\}|Page \{|\"Letter\"|'Letter'"),
-    )
-
     def test_no_style_literal_outside_classic(self) -> None:
-        offenders = []
+        offenders: list[str] = []
         for folder in ("sheet", "renderers"):
             for path in sorted((SRC / folder).rglob("*.py")):
-                for number, line in enumerate(path.read_text().splitlines(), 1):
-                    if any(pattern.search(line) for pattern in self.PATTERNS):
-                        offenders.append(f"{path.relative_to(SRC)}:{number}: {line.strip()}")
+                name = path.relative_to(SRC).as_posix()
+                offenders += scan_for_style_literals(path.read_text(), name)
         assert offenders == []
 
-    def test_the_scan_sees_what_it_looks_for(self) -> None:
-        sample = 'GRAY = "#CCCCCC"; size = (612, 792); label = "Route #{id}"'
-        assert all(pattern.search(sample) for pattern in self.PATTERNS)
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "x = 612.0",
+            "margins = 14.40",
+            'FONT = "Helvetica"',
+            'PAGE = "letter"',
+            "from reportlab.lib.pagesizes import LETTER",
+            "from reportlab.lib.units import inch",
+            "import reportlab.lib.pagesizes",
+            "m = (0.2, 0.7, 0.25)",
+            "w = 162",
+            "gap = 10",
+            "grid = 0.4",
+            "SIZE = 11",
+            'heads = ("Go", "At", "On", "For")',
+            'unit = "mi"',
+            "gray = colors.Color(0.8, 0.8, 0.8)",
+            "yellow = colors.yellow",
+            "from reportlab.lib.colors import yellow",
+            'c = "#ccccccff"',
+            'c = "#cccccc"',
+            "c = 0xCCCCCC",
+            'footer = "Page %d of %d"',
+            'footer = "Page {page} of {pages}"',
+            'label = f"Route #{rid}"',
+            'label = "Route #{id}"',
+        ],
+    )
+    def test_the_scan_catches_the_spellings(self, line: str) -> None:
+        assert scan_for_style_literals(line, "sheet/x.py") != []
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "n = len(rows) + 1",
+            "cols = range(4)",
+            'key = "for"',
+            "h = colors.HexColor(value)",
+            "from reportlab.lib.colors import HexColor",
+            'name = "pdf"',
+            '"""Docstring mentioning Route # and 612."""',
+        ],
+    )
+    def test_the_scan_leaves_structure_alone(self, line: str) -> None:
+        assert scan_for_style_literals(line, "sheet/x.py") == []
+
+    def test_an_allow_listed_literal_passes_only_in_its_file(self) -> None:
+        assert scan_for_style_literals('F = "Helvetica"', "renderers/pdf/fonts.py") == []
+        assert scan_for_style_literals('F = "Helvetica"', "renderers/pdf/other.py") != []
 
 
 @pytest.mark.usefixtures("no_builtins")
