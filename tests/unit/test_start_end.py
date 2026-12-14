@@ -31,8 +31,9 @@ class _Mutable:
 def _legacy(entries: list[_Mutable]) -> None:
     """``cue_utils.AdjustStartAndEnd`` line for line (Python 2 semantics of this function).
 
-    The one deliberate difference is the ``index != len(entries) - 1`` guard on the start branch
-    (legacy raised ``IndexError``; KNOWN_DIVERGENCES.md).
+    The deliberate differences are the ``index != len(entries) - 1`` guard on the start branch
+    (legacy raised ``IndexError``) and ``_blank_earlier_starts`` applied to the input (legacy
+    dropped a cue when two entries were tagged); see KNOWN_DIVERGENCES.md.
     """
     for index, entry in enumerate(entries):
         if entry.instruction.lower() == "start" and index != len(entries) - 1:
@@ -58,6 +59,18 @@ def _legacy(entries: list[_Mutable]) -> None:
             next_entry = entries[index + 1]
             prev_entry.for_distance = next_entry.absolute_distance - prev_entry.absolute_distance
             del entries[index]
+
+
+def _blank_earlier_starts(entries: list[_Mutable]) -> list[_Mutable]:
+    """The second deliberate difference: only the last usable ``start`` tag is a tag."""
+    usable = [
+        i
+        for i, e in enumerate(entries)
+        if e.instruction.lower() == "start" and i < len(entries) - 1
+    ]
+    for i in usable[:-1]:
+        entries[i].instruction = ""
+    return entries
 
 
 def _entries(*rows: tuple[str, str, float, float | None]) -> tuple[Entry, ...]:
@@ -163,6 +176,47 @@ def test_a_start_tag_on_the_last_entry_does_not_stop_an_earlier_start_tag() -> N
     assert result[-1].instruction == "start"
 
 
+def _two_starts() -> tuple[Entry, ...]:
+    rows = list(_route())
+    rows[1] = rows[1].model_copy(update={"instruction": "start", "description": "First start"})
+    rows[3] = rows[3].model_copy(update={"instruction": "START", "description": "Second start"})
+    return tuple(rows)
+
+
+def test_with_two_start_tags_the_later_wins_and_the_earlier_stays_as_a_row() -> None:
+    result = apply_start_end_tags(_two_starts())
+    assert [e.description for e in result] == [
+        "Second start",
+        "First start",
+        "Entry 2",
+        "Entry 4",
+        "End of route",
+    ]
+    assert (result[0].absolute_distance, result[0].instruction) == (0.0, "")
+    assert (result[1].absolute_distance, result[1].instruction) == (1.0, "")
+    assert _gaps_are_consistent(result)
+
+
+def test_with_three_start_tags_only_the_last_is_promoted() -> None:
+    rows = list(_two_starts())
+    rows[2] = rows[2].model_copy(update={"instruction": "start"})
+    result = apply_start_end_tags(rows)
+    assert len(result) == 5
+    assert result[0].description == "Second start"
+    assert [e.instruction for e in result if e.description in ("First start", "Entry 2")] == [
+        "",
+        "",
+    ]
+
+
+def test_a_start_tag_on_the_last_entry_does_not_demote_the_earlier_tag() -> None:
+    rows = list(_two_starts())
+    rows[5] = rows[5].model_copy(update={"instruction": "start"})
+    result = apply_start_end_tags(rows)
+    assert result[0].description == "Second start"
+    assert result[-1].instruction == "start"
+
+
 def test_a_start_tag_on_the_first_entry_gives_the_last_entry_a_negative_for_distance() -> None:
     result = apply_start_end_tags(_route(0))
     assert result[-1].for_distance == -7.0
@@ -207,7 +261,7 @@ def test_the_port_matches_the_legacy_function_on_generated_routes(
         for n, (i, a, f) in enumerate(rows)
     ]
     mutable = [_Mutable(i, f"e{n}", a, f) for n, (i, a, f) in enumerate(rows)]
-    _legacy(mutable)
+    _legacy(_blank_earlier_starts(mutable))
     result = apply_start_end_tags(entries)
     assert [
         (e.instruction, e.description, e.absolute_distance, e.for_distance) for e in result

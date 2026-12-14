@@ -175,6 +175,19 @@ Go column of that row (as an `[end]` on the last cue already did). Every other e
 **Tests (strict xfail):** test_cue_utils.py::test_start_tag_on_last_entry_raises_indexerror,
 test_cue_utils.py::test_adjust_start_and_end[start_at_last_index].
 
+### Two `[start]` tags no longer delete a cue
+
+**Legacy:** with two `[start]` tags the loop, deleting from the list it iterated, promoted both: the second overwrote the first
+one's slot and removed another, so six cues came out as four and the first tagged cue vanished without a message.
+**Rewrite:** the later tag wins and is promoted as before; the earlier tagged cue stays where it was as an ordinary row (its
+distances and text unchanged, the tag text cleared from the Go column). The same holds for three or more tags. A tag on the
+last cue is ignored (see above) and does not demote an earlier one. A tagged cue in the first slot is still replaced when a later
+tag is promoted, because slot 0 is the row a promotion replaces.
+**Why:** silent data loss ("Almost certainly fix").
+**Affects:** riders who tag more than one cue `[start]`: no cue is lost any more.
+**Tests (strict xfail):** test_cue_utils.py::test_two_start_tags_silently_drop_an_entry,
+test_cue_utils.py::test_adjust_start_and_end[two_start_tags].
+
 <!--
 Template:
 

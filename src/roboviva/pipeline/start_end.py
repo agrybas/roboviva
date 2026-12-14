@@ -27,6 +27,21 @@ def _set(work: list[Entry], index: int, **changes: Any) -> None:  # noqa: ANN401
     work[index] = work[index].model_copy(update=changes)
 
 
+def _demote_earlier_starts(work: list[Entry]) -> list[Entry]:
+    """Make every ``[start]`` tag but the last usable one an ordinary row (the later tag wins).
+
+    Legacy promoted each tag in turn, and the second promotion overwrote the first one's slot and
+    deleted another, so a cue vanished.  A demoted entry keeps its place, distances and text; only
+    the tag text in ``instruction`` goes, so it prints as a plain row (blank Go column) rather
+    than a stray "start".  A tag on the last entry is not usable (it is ignored, see the guard in
+    ``apply_start_end_tags``) and does not demote an earlier one.
+    """
+    usable = [i for i, entry in enumerate(work[:-1]) if entry.instruction.lower() == "start"]
+    for index in usable[:-1]:
+        _set(work, index, instruction=Instruction.NONE.value)
+    return work
+
+
 def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
     """Return ``entries`` with ``[start]``/``[end]`` tagged cues moved onto the route's ends.
 
@@ -36,9 +51,10 @@ def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
     the first entry gives the last entry a negative ``for_distance``, and an ``[end]`` on the last
     entry is left alone (its tag text stays in ``instruction``).  A ``[start]`` on the last entry
     is left alone in the same way (legacy raised ``IndexError``: accepted divergence, see
-    harness/KNOWN_DIVERGENCES.md).
+    harness/KNOWN_DIVERGENCES.md).  With several ``[start]`` tags the last one wins and the earlier
+    tagged entries stay as ordinary rows (legacy silently dropped a cue; accepted divergence).
     """
-    work = list(entries)
+    work = _demote_earlier_starts(list(entries))
     index = 0
     while index < len(work):  # legacy enumerate() over the live list: it sees the deletions
         tag = work[index].instruction.lower()
