@@ -7,8 +7,9 @@ function (``_legacy``) is the oracle for generated routes, which is what catches
 traps (a stored entry that is also ``prev_entry``, a deleted slot that is also ``entries[-2]``).
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import pairwise, product
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -31,15 +32,18 @@ class _Mutable:
     color: str
 
 
-def _legacy(entries: list[_Mutable]) -> None:
+def _legacy(entries: list[_Mutable]) -> list[str]:
     """``cue_utils.AdjustStartAndEnd`` line for line (Python 2 semantics of this function).
 
     The one deliberate difference is the ``index != len(entries) - 1`` guard on the start branch
-    (legacy raised ``IndexError``; KNOWN_DIVERGENCES.md).  It is the oracle only for routes with at
-    most one usable ``[start]``: with more, legacy dropped a cue and the properties below apply.
+    (legacy raised ``IndexError``; KNOWN_DIVERGENCES.md).  It is the oracle for every route in which
+    it promotes at most one ``[start]``; with more, legacy dropped a cue and the pre-pass rule
+    applies (``_spec``).  Returns the descriptions of the promoted tags.
     """
+    promoted: list[str] = []  # the descriptions of the tags it acted on (for the pre-pass rule)
     for index, entry in enumerate(entries):
         if entry.instruction.lower() == "start" and index != len(entries) - 1:
+            promoted.append(entry.description)
             entry.absolute_distance = 0.0
             entry.for_distance = entries[1].absolute_distance
             entry.instruction = ""
@@ -62,6 +66,7 @@ def _legacy(entries: list[_Mutable]) -> None:
             next_entry = entries[index + 1]
             prev_entry.for_distance = next_entry.absolute_distance - prev_entry.absolute_distance
             del entries[index]
+    return promoted
 
 
 def _entries(*rows: tuple[str, str, float, float | None]) -> tuple[Entry, ...]:
@@ -167,47 +172,6 @@ def test_a_start_tag_on_the_last_entry_does_not_stop_an_earlier_start_tag() -> N
     assert result[-1].instruction == "start"
 
 
-def _two_starts() -> tuple[Entry, ...]:
-    rows = list(_route())
-    rows[1] = rows[1].model_copy(update={"instruction": "start", "description": "First start"})
-    rows[3] = rows[3].model_copy(update={"instruction": "START", "description": "Second start"})
-    return tuple(rows)
-
-
-def test_with_two_start_tags_the_later_wins_and_the_earlier_stays_as_a_row() -> None:
-    result = apply_start_end_tags(_two_starts())
-    assert [e.description for e in result] == [
-        "Second start",
-        "First start",
-        "Entry 2",
-        "Entry 4",
-        "End of route",
-    ]
-    assert (result[0].absolute_distance, result[0].instruction) == (0.0, "")
-    assert (result[1].absolute_distance, result[1].instruction) == (1.0, "")
-    assert _gaps_are_consistent(result)
-
-
-def test_with_three_start_tags_only_the_last_is_promoted() -> None:
-    rows = list(_two_starts())
-    rows[2] = rows[2].model_copy(update={"instruction": "start"})
-    result = apply_start_end_tags(rows)
-    assert len(result) == 5
-    assert result[0].description == "Second start"
-    assert [e.instruction for e in result if e.description in ("First start", "Entry 2")] == [
-        "",
-        "",
-    ]
-
-
-def test_a_start_tag_on_the_last_entry_does_not_demote_the_earlier_tag() -> None:
-    rows = list(_two_starts())
-    rows[5] = rows[5].model_copy(update={"instruction": "start"})
-    result = apply_start_end_tags(rows)
-    assert result[0].description == "Second start"
-    assert result[-1].instruction == "start"
-
-
 def test_a_start_tag_on_the_first_entry_gives_the_last_entry_a_negative_for_distance() -> None:
     result = apply_start_end_tags(_route(0))
     assert result[-1].for_distance == -7.0
@@ -236,56 +200,33 @@ def test_finalize_route_keeps_the_header_and_replaces_the_entries() -> None:
     )
 
 
-_Row = tuple[str, float, float | None, str, str, str]
-_ALL_TAGS = ["R", "L", "", "Uturn", "start", "START", "end", "End", "[x]"]
-_NO_END_TAGS = ["R", "L", "", "Uturn", "start", "START", "[x]"]
-
-
-def _rows(tags: list[str]) -> st.SearchStrategy[list[_Row]]:
-    return st.lists(
-        st.tuples(
-            st.sampled_from(tags),
-            st.floats(0, 100),
-            st.one_of(st.none(), st.floats(0, 10)),
-            st.sampled_from(["", "n"]),
-            st.sampled_from(["", "B", "Q"]),
-            st.sampled_from(["None", "Gray", "Yellow"]),
-        ),
-        max_size=8,
+def _tagged(*tags: str) -> tuple[Entry, ...]:
+    """Rows named by their position, with the given instruction ("" = a plain row)."""
+    return _entries(
+        *(
+            (tag or "R", f"{n}", float(n), 1.0 if n < len(tags) - 1 else None)
+            for n, tag in enumerate(tags)
+        )
     )
 
 
-def _entries_of(rows: list[_Row]) -> list[Entry]:
+def _mutables(entries: tuple[Entry, ...]) -> list[_Mutable]:
     return [
-        Entry.model_validate(
-            {
-                "instruction": i,
-                "description": f"e{n}",
-                "absolute_distance": a,
-                "for_distance": f,
-                "note": note,
-                "modifier": m,
-                "color": c,
-            }
+        _Mutable(
+            e.instruction,
+            e.description,
+            e.absolute_distance,
+            e.for_distance,
+            e.note,
+            e.modifier.value,
+            e.color.value,
         )
-        for n, (i, a, f, note, m, c) in enumerate(rows)
+        for e in entries
     ]
 
 
-def _usable_start_count(rows: list[_Row]) -> int:
-    return sum(1 for row in rows[:-1] if row[0].lower() == "start")
-
-
-@given(_rows(_ALL_TAGS).filter(lambda rows: _usable_start_count(rows) <= 1))
-def test_the_port_matches_the_legacy_function_with_at_most_one_usable_start(
-    rows: list[_Row],
-) -> None:
-    mutable = [
-        _Mutable(i, f"e{n}", a, f, note, m, c) for n, (i, a, f, note, m, c) in enumerate(rows)
-    ]
-    _legacy(mutable)
-    result = apply_start_end_tags(_entries_of(rows))
-    assert [e.model_dump(mode="json") for e in result] == [
+def _dumps(mutable: list[_Mutable]) -> list[dict[str, object]]:
+    return [
         {
             "instruction": m.instruction,
             "description": m.description,
@@ -299,69 +240,128 @@ def test_the_port_matches_the_legacy_function_with_at_most_one_usable_start(
     ]
 
 
-@given(_rows(_NO_END_TAGS).filter(lambda rows: _usable_start_count(rows) >= 2))
-def test_with_several_starts_exactly_one_is_promoted_and_no_cue_is_lost(
-    rows: list[_Row],
-) -> None:
-    """The declared outcome, without a second implementation of the algorithm.
+def _spec(entries: tuple[Entry, ...]) -> list[dict[str, object]]:
+    """The documented rule on the legacy transcription.
 
-    No ``[end]`` tags, so nothing but the one promotion moves: the winner is the last usable tag
-    and heads the route with a blank Go column and distance 0; the replaced slot 0 is the only row
-    that goes; every other row keeps its text and its place; no usable tag text survives.
+    Run it; with two or more promoted tags try each from the last one back: clear every other
+    ``[start]``, run it again and keep that run if it promotes only the winner; else the first run.
     """
-    entries = _entries_of(rows)
-    result = apply_start_end_tags(entries)
-    winner = max(i for i, row in enumerate(rows[:-1]) if row[0].lower() == "start")
-    assert len(result) == len(entries) - 1
-    assert (result[0].description, result[0].instruction) == (f"e{winner}", "")
-    assert result[0].absolute_distance == 0.0
-    others = [e.description for e in entries[1:] if e.description != f"e{winner}"]
-    assert [e.description for e in result[1:]] == others
-    assert all(e.instruction.lower() != "start" for e in result[:-1])
-    assert result[-1].instruction == entries[-1].instruction
-    for before, after in zip(
-        (e for e in entries[1:] if e.description != f"e{winner}"), result[1:], strict=True
-    ):
-        assert (after.note, after.modifier, after.color) == (
-            before.note,
-            before.modifier,
-            before.color,
-        )
-        assert after.absolute_distance == before.absolute_distance
+    plain = _mutables(entries)
+    promoted = _legacy(plain)
+    if len(promoted) < 2:
+        return _dumps(plain)
+    for winner in reversed(promoted):
+        cleared = _mutables(entries)
+        for m in cleared[:-1]:
+            if m.description != winner and m.instruction.lower() == "start":
+                m.instruction = ""
+        if _legacy(cleared) == [winner]:
+            return _dumps(cleared)
+    return _dumps(plain)
 
 
-def _tagged(*tags: str) -> tuple[Entry, ...]:
-    """Rows named by their position, with the given instruction ("" = a plain row)."""
-    return _entries(
-        *(
-            (tag or "R", f"{n}", float(n), 1.0 if n < len(tags) - 1 else None)
-            for n, tag in enumerate(tags)
-        )
+def _orderings() -> Iterator[tuple[str, ...]]:
+    """Every ordering of "", start and end over 0-6 interior cues between two plain rows."""
+    for size in range(7):
+        for interior in product(("", "start", "end"), repeat=size):
+            yield ("", *interior, "")
+
+
+def test_every_small_ordering_of_start_and_end_follows_the_documented_rule() -> None:
+    multi = 0
+    for tags in _orderings():
+        entries = _tagged(*tags)
+        result = [e.model_dump(mode="json") for e in apply_start_end_tags(entries)]
+        assert result == _spec(entries), tags
+        multi += len(_legacy(_mutables(entries))) > 1
+    assert multi > 100  # the enumeration reaches the multi-start branch often
+
+
+def test_at_most_one_promoted_start_is_exactly_legacy() -> None:
+    for tags in _orderings():
+        entries = _tagged(*tags)
+        plain = _mutables(entries)
+        if len(_legacy(plain)) <= 1:
+            result = [e.model_dump(mode="json") for e in apply_start_end_tags(entries)]
+            assert result == _dumps(plain), tags
+
+
+def test_no_start_tagged_cue_is_lost_that_legacy_kept() -> None:
+    for tags in _orderings():
+        entries = _tagged(*tags)
+        starts = {e.description for e in entries[1:-1] if e.instruction.lower() == "start"}
+        plain = _mutables(entries)
+        _legacy(plain)
+        legacy_lost = starts - {m.description for m in plain}
+        lost = starts - {e.description for e in apply_start_end_tags(entries)}
+        assert lost <= legacy_lost, tags
+
+
+@given(
+    st.lists(
+        st.tuples(
+            st.sampled_from(["R", "L", "", "Uturn", "start", "START", "end", "End", "[x]"]),
+            st.floats(0, 100),
+            st.one_of(st.none(), st.floats(0, 10)),
+            st.sampled_from(["", "n"]),
+            st.sampled_from(["", "B", "Q"]),
+            st.sampled_from(["None", "Gray", "Yellow"]),
+        ),
+        max_size=8,
     )
+)
+def test_generated_routes_follow_the_documented_rule(
+    rows: list[tuple[str, float, float | None, str, str, str]],
+) -> None:
+    entries = tuple(
+        Entry.model_validate(
+            {
+                "instruction": i,
+                "description": f"e{n}",
+                "absolute_distance": a,
+                "for_distance": f,
+                "note": note,
+                "modifier": m,
+                "color": c,
+            }
+        )
+        for n, (i, a, f, note, m, c) in enumerate(rows)
+    )
+    result = [e.model_dump(mode="json") for e in apply_start_end_tags(entries)]
+    assert result == _spec(entries)
 
 
-def test_an_applied_end_before_the_later_start_makes_the_earlier_start_win() -> None:
-    # S0, A, T1[start], E[end], T2[start], B, End: the end move shifts the loop past T2, so T2
-    # cannot be promoted (legacy skip); T1 is, T2 is demoted to a plain row, E stays unapplied.
-    result = apply_start_end_tags(_tagged("R", "R", "start", "end", "start", "R", "R"))
+def test_a_later_start_the_loop_would_skip_after_clearing_falls_back_to_the_earlier_one() -> None:
+    # S0, A, T1[start], E[end], T2[start], B, End: legacy promotes T1 then T2 (E is skipped) and
+    # loses T1.  With T1 cleared the loop applies E and skips T2, so T2 cannot win; T1 wins with
+    # T2 cleared, nothing is lost and E stays unapplied.
+    result = apply_start_end_tags(_tagged("", "", "start", "end", "start", "", ""))
     assert [e.description for e in result] == ["2", "1", "3", "4", "5", "6"]
-    assert (result[0].instruction, result[0].absolute_distance) == ("", 0.0)
-    assert [e.instruction for e in result[1:]] == ["R", "end", "", "R", "R"]
-    assert len(result) == 7 - 1
+    assert [e.instruction for e in result] == ["", "R", "end", "", "R", "R"]
 
 
-def test_adjacent_start_tags_promote_the_later_one_and_keep_the_earlier_row() -> None:
-    result = apply_start_end_tags(_tagged("R", "R", "start", "start", "R", "R"))
-    assert [e.description for e in result] == ["3", "1", "2", "4", "5"]
+def test_adjacent_start_tags_are_legacy_the_earlier_wins() -> None:
+    result = apply_start_end_tags(_tagged("", "", "start", "start", "", ""))
+    assert [e.description for e in result] == ["2", "1", "3", "4", "5"]
+    assert result[2].instruction == "start"
+
+
+def test_two_separated_starts_keep_the_earlier_one_as_a_row() -> None:
+    result = apply_start_end_tags(_tagged("", "", "start", "", "start", "", ""))
+    assert [e.description for e in result] == ["4", "1", "2", "3", "5", "6"]
     assert [e.instruction for e in result[:3]] == ["", "R", ""]
+    assert (result[0].absolute_distance, result[2].absolute_distance) == (0.0, 2.0)
 
 
-def test_an_end_directly_before_a_single_start_is_the_legacy_skip() -> None:
-    entries = _tagged("R", "R", "end", "start", "R", "R")
+def test_tags_that_the_loop_skips_are_not_cleared() -> None:
+    # S0, end, start, end, start, End: each start directly follows an applied end, so nothing is
+    # promoted and the result is plain legacy, both tags still printed.
+    entries = _tagged("", "end", "start", "end", "start", "")
     result = apply_start_end_tags(entries)
-    assert [e.description for e in result] == ["0", "1", "3", "4", "2"]
-    assert result[2].instruction == "start"  # skipped by the loop, as in legacy
-    assert result[-1].instruction == ""
+    plain = _mutables(entries)
+    assert _legacy(plain) == []
+    assert [e.model_dump(mode="json") for e in result] == _dumps(plain)
+    assert [e.instruction for e in result].count("start") == 2
 
 
 def test_a_second_pass_is_not_a_no_op_so_callers_apply_it_once() -> None:

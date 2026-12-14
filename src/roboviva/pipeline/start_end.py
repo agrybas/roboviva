@@ -27,26 +27,24 @@ def _set(work: list[Entry], index: int, **changes: Any) -> None:  # noqa: ANN401
     work[index] = work[index].model_copy(update=changes)
 
 
-def _usable_starts(work: Sequence[Entry]) -> list[int]:
-    """Indexes of the ``[start]`` tags the loop may act on (not the last entry)."""
-    return [i for i, entry in enumerate(work[:-1]) if entry.instruction.lower() == "start"]
-
-
-def _run(work: list[Entry]) -> tuple[list[Entry], bool]:
-    """The legacy loop over ``work`` (modified); True when a ``[start]`` was promoted."""
-    promoted = False
+def _run(work: list[Entry]) -> tuple[list[Entry], list[int]]:
+    """The legacy loop over ``work`` (modified); also the input index of each promoted tag."""
+    origin = list(range(len(work)))  # which input entry sits in each slot
+    promoted: list[int] = []
     index = 0
     while index < len(work):  # legacy enumerate() over the live list: it sees the deletions
         tag = work[index].instruction.lower()
         if tag == "start" and index != len(work) - 1:  # guarded like "end" (legacy: IndexError)
-            promoted = True
+            promoted.append(origin[index])
             _set(work, index, absolute_distance=0.0)
             _set(work, index, for_distance=work[1].absolute_distance)
             _set(work, index, instruction=Instruction.NONE.value)
             work[0] = work[index]
+            origin[0] = origin[index]
             next_distance = work[index + 1].absolute_distance
             _set(work, index - 1, for_distance=next_distance - work[index - 1].absolute_distance)
             del work[index]
+            del origin[index]
         elif tag == "end" and index != len(work) - 1:
             last_distance = work[-1].absolute_distance
             _set(work, -2, for_distance=last_distance - work[-2].absolute_distance)
@@ -54,9 +52,11 @@ def _run(work: list[Entry]) -> tuple[list[Entry], bool]:
             _set(work, index, for_distance=None)
             _set(work, index, instruction=Instruction.NONE.value)
             work[-1] = work[index]
+            origin[-1] = origin[index]
             next_distance = work[index + 1].absolute_distance
             _set(work, index - 1, for_distance=next_distance - work[index - 1].absolute_distance)
             del work[index]
+            del origin[index]
         index += 1
     return work, promoted
 
@@ -72,21 +72,24 @@ def apply_start_end_tags(entries: Sequence[Entry]) -> tuple[Entry, ...]:
     ``instruction``).  A ``[start]`` on the last entry is left alone in the same way (legacy raised
     ``IndexError``: accepted divergence, see harness/KNOWN_DIVERGENCES.md).
 
-    With several ``[start]`` tags exactly one is promoted and the others stay as ordinary rows
-    with a blank Go column (legacy silently dropped a cue; accepted divergence).  The winner is
-    the latest tag that the loop actually reaches: an applied ``[end]`` before a tag makes the
-    loop skip it, as in legacy, and then the next earlier tag wins instead.  Apply this exactly
-    once per fetched route; a second pass would promote a tag the first one skipped.
+    Two ``[start]`` tags used to delete a cue (accepted divergence).  A pre-pass runs the legacy
+    loop once and notes which ``[start]`` tags it promotes.  If it promotes at most one, that run
+    is the result, identical to legacy.  If it promotes several, the last of them is the winner:
+    every other ``[start]`` tag is cleared (the entry stays as an ordinary row with a blank Go
+    column) and the legacy loop runs again.  Should the winner not be promoted in that second run
+    (clearing the others moved the loop's skips), the next earlier promoted tag is tried, and if
+    none works the first run is the result.
+
+    Apply this exactly once per fetched route; a second pass would promote a tag the first one
+    skipped.
     """
-    usable = _usable_starts(entries)
-    first: tuple[list[Entry], bool] | None = None
-    for winner in reversed(usable):
+    plain, promoted = _run(list(entries))
+    for winner in reversed(promoted) if len(promoted) > 1 else ():
         work = list(entries)
-        for index in usable:
-            if index != winner:
+        for index, entry in enumerate(work[:-1]):
+            if index != winner and entry.instruction.lower() == "start":
                 _set(work, index, instruction=Instruction.NONE.value)
-        result, promoted = _run(work)
-        if promoted:
+        result, promoted_again = _run(work)
+        if promoted_again == [winner]:
             return tuple(result)
-        first = first or (result, promoted)
-    return tuple(first[0] if first else _run(list(entries))[0])
+    return tuple(plain)
