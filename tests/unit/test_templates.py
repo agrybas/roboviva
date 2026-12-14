@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Roboviva contributors
-"""Template models and the template registry (the builder and classic arrive with M6/M7)."""
+"""Template models and the template registry (the builder arrives with M7)."""
 
 import re
 import subprocess
@@ -134,11 +134,93 @@ class TestModel:
         with pytest.raises(ValidationError, match=r"needs colors\.printer"):
             _with(fake, colors=colors)
 
-    @pytest.mark.parametrize("footer", ["Page {page}", "of {pages}", "none"])
-    def test_footer_needs_both_placeholders(self, footer: str) -> None:
+    @pytest.mark.parametrize(
+        "footer",
+        [
+            "Page {page}",
+            "of {pages}",
+            "none",
+            "{page} of {pages} {x}",  # unknown field
+            "{page}{pages}{",  # bad syntax
+            "{page} {pages} {}",  # positional field
+            "{page:>3} {pages}",  # format spec
+            "{page!r} {pages}",  # conversion
+            "{page.real} {pages}",  # attribute access
+            "{page[0]} {pages}",  # indexing
+            "{pages} }",  # stray brace
+        ],
+    )
+    def test_footer_uses_exactly_page_and_pages(self, footer: str) -> None:
         fake = FakeTemplate()
-        with pytest.raises(ValidationError, match=r"labels\.footer must contain"):
+        with pytest.raises(ValidationError, match=r"labels\.footer"):
             _with(fake, labels={**fake.labels.model_dump(), "footer": footer})
+
+    @pytest.mark.parametrize(
+        "route_number",
+        [
+            "Route {x}",
+            "Route {",
+            "Route #{id:d}x{}",
+            "{id.__class__}",
+            "{id!s}",
+            "{id[0]}",
+            "{id} {page}",
+            "}",
+        ],
+    )
+    def test_route_number_allows_only_the_id_field(self, route_number: str) -> None:
+        fake = FakeTemplate()
+        with pytest.raises(ValidationError, match=r"labels\.route_number"):
+            _with(fake, labels={**fake.labels.model_dump(), "route_number": route_number})
+
+    @pytest.mark.parametrize(
+        ("footer", "route_number"),
+        [
+            ("{page}/{pages}", "No. {id}"),
+            ("{{x}} {page} {pages}", "{{literal}} no field"),  # escaped braces are literal text
+            ("{pages} {page} {page}", "{id}{id}"),
+        ],
+    )
+    def test_good_format_strings_are_accepted(self, footer: str, route_number: str) -> None:
+        fake = FakeTemplate()
+        labels = {**fake.labels.model_dump(), "footer": footer, "route_number": route_number}
+        built = _with(fake, labels=labels)
+        assert built.labels.footer == footer
+        assert built.labels.route_number.format(id=7)  # never raises on an accepted template
+        assert built.labels.footer.format(page=1, pages=2)
+
+    @pytest.mark.parametrize("field", ["version", "title", "medium"])
+    def test_empty_identity_strings_are_rejected(self, field: str) -> None:
+        with pytest.raises(ValidationError):
+            _with(FakeTemplate(), **{field: ""})
+
+    def test_an_empty_font_family_is_rejected(self) -> None:
+        fake = FakeTemplate()
+        with pytest.raises(ValidationError):
+            _with(fake, typography={**fake.typography.model_dump(), "family": ""})
+
+    @pytest.mark.parametrize("value", [float("inf"), float("nan")])
+    @pytest.mark.parametrize(
+        ("section", "field"),
+        [
+            ("typography", "body_size"),
+            ("typography", "symbol_scale"),
+            ("layout", "column_gap"),
+            ("layout", "grid_width"),
+            ("density", "row_padding"),
+        ],
+    )
+    def test_non_finite_numbers_are_rejected(self, section: str, field: str, value: float) -> None:
+        template = FakeTemplate()
+        part = getattr(template, section).model_dump() | {field: value}
+        with pytest.raises(ValidationError):
+            _with(template, **{section: part})
+
+    def test_margins_must_leave_room_on_the_page(self) -> None:
+        fake = FakeTemplate()
+        margins = {**fake.layout.margins.model_dump(), "top": 800.0, "bottom": 100.0}
+        with pytest.raises(ValidationError, match="no room on the page"):
+            _with(fake, layout=_layout(fake, margins=margins))
 
     def test_fixed_columns_must_fit_the_frame(self) -> None:
         fake = FakeTemplate()
@@ -378,7 +460,20 @@ class TestRegistry:
 _HEX = st.from_regex(r"#[0-9A-F]{6}", fullmatch=True)
 _SIZE = st.floats(min_value=-1, max_value=60, allow_nan=False)
 _WIDTH = st.one_of(st.none(), st.floats(min_value=-1, max_value=700, allow_nan=False))
-_TEXT = st.text(alphabet="abc {}pagesPAGE#", max_size=12)
+_FINITE_OR_NOT = st.one_of(
+    st.floats(),  # includes nan, inf and negatives
+    st.sampled_from([0.0, 1.25, 4.0]),
+)
+_PLACEHOLDERS = st.sampled_from(
+    ["{page}", "{pages}", "{id}", "{x}", "{", "}", "{{", "}}", "{id:d}", "{page!r}", "{}", " ", "a"]
+)
+_TEXT = st.lists(_PLACEHOLDERS, max_size=5).map("".join)
+_MARGIN = st.floats(min_value=0, max_value=900, allow_nan=False)
+
+
+def page_height_fits(template: Template) -> bool:
+    margins = template.layout.margins
+    return PAGE_SIZES_PT[template.layout.size][1] - margins.top - margins.bottom > 0
 
 
 @st.composite
@@ -389,14 +484,20 @@ def _template_parameters(draw: st.DrawFn) -> dict[str, Any]:
         "body_size": draw(_SIZE),
         "header_size": draw(_SIZE),
         "footer_size": draw(_SIZE),
+        "symbol_scale": draw(_FINITE_OR_NOT),
     }
     base["colors"] |= {
         "head_background": draw(_HEX),
         "grid": draw(_HEX),
         "gray_row": draw(_HEX),
+        "yellow_row": draw(_HEX),
+        "head_text": draw(_HEX),
     }
     columns = draw(st.integers(0, 4))
     base["layout"] |= {
+        "margins": {k: draw(_MARGIN) for k in ("left", "right", "top", "bottom")},
+        "grid_width": draw(_FINITE_OR_NOT),
+        "repeat_rows": draw(st.integers(-1, 3)),
         "columns": columns,
         "column_gap": draw(st.floats(min_value=0, max_value=50, allow_nan=False)),
         "printer_friendly": draw(st.booleans()),
@@ -407,7 +508,14 @@ def _template_parameters(draw: st.DrawFn) -> dict[str, Any]:
     }
     if draw(st.booleans()):
         base["colors"]["printer"] = None
-    base["labels"] |= {"footer": draw(_TEXT), "route_number": draw(_TEXT)}
+    base["density"] |= {"row_padding": draw(_FINITE_OR_NOT)}
+    base["labels"] |= {
+        "footer": draw(_TEXT),
+        "route_number": draw(_TEXT),
+        "column_heads": tuple(draw(st.text(max_size=4)) for _ in range(4)),
+        "distance_unit": draw(st.text(max_size=3)),
+        "climb_unit": draw(st.text(max_size=3)),
+    }
     return base
 
 
@@ -421,16 +529,21 @@ def test_every_accepted_template_is_coherent_and_every_other_fails_at_constructi
     except ValidationError:
         return  # rejected at construction, never later
     layout = template.layout
+    assert template.labels.footer.format(page=1, pages=2)  # never raises once accepted
+    template.labels.route_number.format(id=7)
     assert "{page}" in template.labels.footer
     assert "{pages}" in template.labels.footer
     assert not layout.printer_friendly or template.colors.printer is not None
-    assert min(template.typography.body_size, template.typography.header_size) > 0
+    typography = template.typography
+    assert min(typography.body_size, typography.header_size, typography.footer_size) > 0
+    assert page_height_fits(template)
     page_width = PAGE_SIZES_PT[layout.size][0]
     margins = layout.margins
     frame = (
         page_width - margins.left - margins.right - (layout.columns - 1) * layout.column_gap
     ) / layout.columns
     assert sum(c.width or 0 for c in layout.table_columns) <= frame
-    sheet = build_sheet(sample_route(), template)
-    assert sheet.template == template
+    for route in (sample_route(), sample_route(name=None), sample_route(None, name=None)):
+        sheet = build_sheet(route, template)
+        assert sheet.template == template
     assert Template.model_validate(template.model_dump(mode="json")) == template

@@ -343,6 +343,7 @@
           "type": "number"
         },
         "family": {
+          "minLength": 1,
           "title": "Family",
           "type": "string"
         },
@@ -404,10 +405,12 @@
       "$ref": "#/$defs/PageLayout"
     },
     "medium": {
+      "minLength": 1,
       "title": "Medium",
       "type": "string"
     },
     "title": {
+      "minLength": 1,
       "title": "Title",
       "type": "string"
     },
@@ -415,6 +418,7 @@
       "$ref": "#/$defs/Typography"
     },
     "version": {
+      "minLength": 1,
       "title": "Version",
       "type": "string"
     }

@@ -266,8 +266,9 @@ class TemplateContract(ABC):
 
     def test_builder_yields_a_valid_sheet(self) -> None:
         for template in self.templates():
-            sheet = build_sheet(sample_route(), template)
-            assert CueSheet.model_validate(sheet.model_dump() | {"template": template}) == sheet
+            for route in (sample_route(), sample_route(name=None)):  # named and unnamed
+                sheet = build_sheet(route, template)
+                assert CueSheet.model_validate(sheet.model_dump() | {"template": template}) == sheet
 
     def test_medium_names_a_registered_renderer(self) -> None:
         registry = self.renderers()
