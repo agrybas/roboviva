@@ -210,3 +210,11 @@ source_modules = ["roboviva.renderers.pdf.markup"]
 forbidden_modules = ["roboviva.sheet", "roboviva.templates", "roboviva.pipeline", "roboviva.providers",
                      "roboviva.net", "roboviva.stores", "roboviva.api", "roboviva.services",
                      "roboviva.model", "reportlab", "PIL", "truststore", "pydantic"]
+
+[[tool.importlinter.contracts]]
+name = "the filesystem store is stdlib, the ports and the key rules only"
+type = "forbidden"
+source_modules = ["roboviva.stores.filesystem", "roboviva.stores.keys"]
+forbidden_modules = ["roboviva.api", "roboviva.services", "roboviva.pipeline", "roboviva.providers",
+                     "roboviva.sheet", "roboviva.renderers", "roboviva.templates", "roboviva.net",
+                     "roboviva.settings", "roboviva.events", "reportlab", "PIL", "truststore"]
