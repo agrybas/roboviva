@@ -24,8 +24,8 @@ Regenerate locally (see harness/README.md):
   cd harness && .venv/bin/python -m pytest -q --junitxml=../.harness-junit.xml; cd ..
   uv run python tools/check_harness_ratchet.py --write .harness-junit.xml
 
-The list is produced from a real run, outside the frozen harness trees.  Once the core is complete
-(M10) it is empty and the file can go.
+The list is produced from a real run, outside the frozen harness trees.  The core track leaves only
+the HTTP and CLI parity tests on it; the file can go when every adapter track is complete.
 """
 
 from __future__ import annotations
