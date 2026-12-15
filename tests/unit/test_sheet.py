@@ -403,11 +403,18 @@ def _flatten(value: Any, path: str = "") -> dict[str, Any]:
     return {path: value}
 
 
+_ROW_INDEX = re.compile(r"(table\.rows|table\.head\.cells)\[\d+\]")
+
+
 def _changed(before: CueSheet, after: CueSheet) -> set[str]:
-    """Dotted paths of every leaf that differs; list indexes become ``[*]``."""
+    """Dotted paths of every leaf that differs; row and head-cell indexes become ``[*]``.
+
+    Column and page-size indexes stay, so a builder that applied column 2's width to column 1
+    would not pass.
+    """
     old, new = _flatten(_dump(before)), _flatten(_dump(after))
     assert old.keys() == new.keys()  # no variant changes the shape of this fixture
-    return {re.sub(r"\[\d+\]", "[*]", key) for key in old if old[key] != new[key]}
+    return {_ROW_INDEX.sub(r"\1[*]", key) for key in old if old[key] != new[key]}
 
 
 def _variant(base: Template, **dotted: Any) -> Template:
@@ -461,7 +468,7 @@ NAMED_TABLE: list[tuple[str, dict[str, Any], set[str]]] = [
             "table.rows[*].background",
         },
     ),
-    ("page_size", {"layout.size": "a4"}, {"page.size[*]"}),
+    ("page_size", {"layout.size": "a4"}, {"page.size[0]", "page.size[1]"}),
     ("margin_left", {"layout.margins.left": 20}, {"page.margins.left"}),
     ("margin_right", {"layout.margins.right": 20}, {"page.margins.right"}),
     ("margin_top", {"layout.margins.top": 20}, {"page.margins.top"}),
@@ -470,9 +477,9 @@ NAMED_TABLE: list[tuple[str, dict[str, Any], set[str]]] = [
     ("column_gap", {"layout.column_gap": 3}, set()),
     ("table_align", {"layout.table_align": "LEFT"}, {"table.align"}),
     ("column_align", {"layout.table_columns": _columns(0, align="RIGHT")},
-     {"table.columns[*].align"}),
-    ("column_width", {"layout.table_columns": _columns(2, width=100)}, {"table.columns[*].width"}),
-    ("column_wrap", {"layout.table_columns": _columns(0, wrap=True)}, {"table.columns[*].wrap"}),
+     {"table.columns[0].align"}),
+    ("column_width", {"layout.table_columns": _columns(2, width=100)}, {"table.columns[2].width"}),
+    ("column_wrap", {"layout.table_columns": _columns(0, wrap=True)}, {"table.columns[0].wrap"}),
     ("grid_width", {"layout.grid_width": 1}, {"table.grid.width"}),
     ("repeat_rows", {"layout.repeat_rows": 2}, {"table.repeat_rows"}),
     ("row_padding", {"density.row_padding": 9}, set()),
@@ -500,18 +507,101 @@ UNNAMED_TABLE: list[tuple[str, dict[str, Any], set[str]]] = [
 ]
 
 
+_FAKE = FakeTemplate()
+_FAKE_COLUMNS = _FAKE.model_dump()["layout"]["table_columns"]
+
+
+def _fake_columns(index: int, width: float) -> list[dict[str, Any]]:
+    return [{**c, "width": width} if i == index else c for i, c in enumerate(_FAKE_COLUMNS)]
+
+
+_PRINTER_LEAVES = {
+    "head_background": "table.head.background",
+    "head_text": "table.head.cells[*]",
+    "grid": "table.grid.color",
+    "gray_row": "table.rows[*].background",
+    "yellow_row": "table.rows[*].background",
+}
+_PLAIN_COLOURS = ("head_background", "head_text", "grid", "gray_row", "yellow_row")
+# A printer-friendly, A4, one-column base: the plain palette is not read, the printer one is, and
+# every switch is off, so turning it on must change exactly its own fields.
+FAKE_TABLE: list[tuple[str, dict[str, Any], set[str]]] = [
+    *[(f"plain_{n}", {f"colors.{n}": "#123456"}, set()) for n in _PLAIN_COLOURS],
+    *[
+        (f"printer_{n}", {f"colors.printer.{n}": "#123456"}, {leaf})
+        for n, leaf in _PRINTER_LEAVES.items()
+    ],
+    (
+        "printer_off",
+        {"layout.printer_friendly": False},
+        # the fake's two head texts are both white, so the cells do not change
+        {"table.head.background", "table.grid.color", "table.rows[*].background"},
+    ),
+    ("show_notes", {"density.show_notes": True}, {"table.rows[*].on"}),
+    ("show_elevation", {"density.show_elevation": True}, {"header.left"}),
+    ("header_italic", {"typography.header_italic": True}, {"header.left", "header.right"}),
+    ("footer_italic", {"typography.footer_italic": True}, {"footer.center"}),
+    ("family", {"typography.family": "Other"}, {"font.name"}),
+    ("body_size", {"typography.body_size": 12}, {"font.size"}),
+    ("header_size", {"typography.header_size": 12}, {"header.size"}),
+    ("footer_size", {"typography.footer_size": 12}, {"footer.size"}),
+    ("symbol_scale", {"typography.symbol_scale": 2.0}, set()),
+    ("page_size", {"layout.size": "letter"}, {"page.size[0]", "page.size[1]"}),
+    ("margin_left", {"layout.margins.left": 20}, {"page.margins.left"}),
+    ("margin_right", {"layout.margins.right": 20}, {"page.margins.right"}),
+    ("margin_top", {"layout.margins.top": 20}, {"page.margins.top"}),
+    ("margin_bottom", {"layout.margins.bottom": 20}, {"page.margins.bottom"}),
+    ("column_gap", {"layout.column_gap": 3}, set()),
+    ("table_align", {"layout.table_align": "RIGHT"}, {"table.align"}),
+    (
+        "column_width",
+        {"layout.table_columns": _fake_columns(2, 100)},
+        {"table.columns[2].width"},
+    ),
+    (
+        "columns",  # two frames need narrower fixed columns to stay coherent
+        {"layout.columns": 2, "layout.table_columns": _fake_columns(2, 200)},
+        {"page.columns", "table.columns[2].width"},
+    ),
+    ("climb_unit", {"labels.climb_unit": "x"}, set()),  # the climb is hidden in this base
+    ("grid_width", {"layout.grid_width": 1}, {"table.grid.width"}),
+    ("repeat_rows", {"layout.repeat_rows": 2}, {"table.repeat_rows"}),
+    ("row_padding", {"density.row_padding": 9}, set()),
+    ("level", {"density.level": "relaxed"}, set()),
+    ("column_heads", {"labels.column_heads": ["A", "B", "C", "D"]}, {"table.head.cells[*]"}),
+    ("footer", {"labels.footer": "{page}/{pages}"}, {"footer.center"}),
+    ("route_number", {"labels.route_number": "No. {id}"}, {"header.right"}),
+    ("distance_unit", {"labels.distance_unit": "mi"}, {"header.left"}),
+    ("id", {"id": "other"}, set()),
+    ("version", {"version": "2"}, set()),
+    ("title", {"title": "Other"}, set()),
+    ("medium", {"medium": "txt"}, set()),
+]  # fmt: skip
+
+BASES: list[tuple[str, Template, list[tuple[str, dict[str, Any], set[str]]]]] = [
+    ("classic", CLASSIC, NAMED_TABLE),
+    ("fake", _FAKE, FAKE_TABLE),
+]
+
+
+def _cases(index: int) -> list[Any]:
+    return [
+        pytest.param(base, changes, expected, id=f"{label}-{name}")
+        for label, base, table in BASES
+        for name, changes, expected in table
+        if index == 0 or label == "classic"
+    ]
+
+
 class TestConsumption:
     """Each template field changes exactly the CueSheet fields 02 section 11.4 names."""
 
-    @pytest.mark.parametrize(
-        ("changes", "expected"),
-        [pytest.param(c, e, id=name) for name, c, e in NAMED_TABLE],
-    )
-    def test_named_route(self, changes: dict[str, Any], expected: set[str]) -> None:
+    @pytest.mark.parametrize(("base", "changes", "expected"), _cases(0))
+    def test_named_route(self, base: Template, changes: dict[str, Any], expected: set[str]) -> None:
         route = _route()
-        variant = _variant(CLASSIC, **changes)
+        variant = _variant(base, **changes)
         after = build_sheet(route, variant)
-        assert _changed(build_sheet(route), after) == expected
+        assert _changed(build_sheet(route, base), after) == expected
         assert after.template == variant  # the renderer reads the rest from here
 
     @pytest.mark.parametrize(
@@ -523,15 +613,18 @@ class TestConsumption:
         after = build_sheet(route, _variant(CLASSIC, **changes))
         assert _changed(build_sheet(route), after) == expected
 
-    def test_the_table_covers_every_template_field(self) -> None:
-        covered = {path for _, changes, _ in NAMED_TABLE for path in changes}
-        leaves = {re.sub(r"\[\d+\]", "", leaf) for leaf in _flatten(CLASSIC.model_dump())}
+    @pytest.mark.parametrize(("label", "base", "table"), BASES)
+    def test_the_table_covers_every_template_field(
+        self, label: str, base: Template, table: list[tuple[str, dict[str, Any], set[str]]]
+    ) -> None:
+        covered = {path for _, changes, _ in table for path in changes}
+        leaves = {re.sub(r"\[\d+\]", "", leaf) for leaf in _flatten(base.model_dump())}
         uncovered = {
             leaf
             for leaf in leaves
             if not any(leaf == path or leaf.startswith(path + ".") for path in covered)
         }
-        assert uncovered == set(), sorted(uncovered)
+        assert uncovered == set(), (label, sorted(uncovered))
 
     def test_the_fake_template_reads_through_to_the_sheet(self) -> None:
         for template in (CLASSIC, FakeTemplate()):
@@ -565,7 +658,8 @@ class TestConsumption:
         classic, fake = build_sheet(_route()), build_sheet(_route(), FakeTemplate())
         changed = _changed(classic, fake)
         assert {
-            "page.size[*]",
+            "page.size[0]",
+            "page.size[1]",
             "page.columns",
             "font.size",
             "table.align",
