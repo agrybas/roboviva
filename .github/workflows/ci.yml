@@ -1,9 +1,9 @@
-# Core CI (architecture/07-build-ci-and-security.md section 2.3).  M0 carries the core jobs only:
-#   changes, lint, types, workflows-lint, repo-checks, layers, schemas (M2), unit, build, harness-new,
-#   harness-legacy, docs, ci-pass.
-# Not yet here (later milestones / other tracks): supply-chain, cli-install-smoke, image,
-# lambda-zip, sam-lint.  harness.yml stays until oracle-image.yml lands (harness-legacy then
-# pulls the image instead of building it).
+# Core CI (architecture/07-build-ci-and-security.md section 2.3).  The core jobs are all here and all
+# in `ci-pass`: changes, lint, types, workflows-lint, repo-checks, layers, schemas, unit, build,
+# harness-new, harness-legacy, docs, supply-chain.
+# Not yet here (the adapter tracks add them with their code): cli-install-smoke, image, lambda-zip,
+# sam-lint.  harness.yml stays until oracle-image.yml lands (harness-legacy then pulls the image
+# instead of building it).
 #
 # `ci-pass` is the only status a ruleset should require from this workflow.
 #
@@ -42,6 +42,7 @@ jobs:
       harness: ${{ steps.filter.outputs.harness }}
       legacy: ${{ steps.filter.outputs.legacy }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      deps: ${{ steps.filter.outputs.deps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +64,10 @@ jobs:
               - 'legacy/**'
             workflows:
               - '.github/workflows/**'
+            deps:
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - 'deploy/docker/**'
 
   lint:
     runs-on: ubuntu-24.04
@@ -132,9 +137,11 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
-      - run: uv sync --locked
+      - run: uv sync --locked --all-extras  # every extra installed, so every licence is readable
       - name: Licence headers (D22)
         run: uv run python tools/check_headers.py
+      - name: Licence allow-list (dependencies and bundled fonts, 07 section 7.4)
+        run: uv run python tools/check_licenses.py --require-installed
       - name: Exact Python pin
         run: uv run python tools/check_python_pin.py
       - name: __lazy_modules__ rules
@@ -151,6 +158,18 @@ jobs:
           if [ -n "$changed" ] && ! echo "$LABELS" | jq -e 'index("golden regeneration")' > /dev/null; then
             echo "These files are frozen without the 'golden regeneration' label:" >&2
             echo "$changed" >&2
+            exit 1
+          fi
+      - name: Changelog (a change to src/** adds a line to CHANGELOG.md)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          src="$(git diff --name-only "$BASE_SHA"...HEAD -- src)"
+          log="$(git diff --name-only "$BASE_SHA"...HEAD -- CHANGELOG.md)"
+          if [ -n "$src" ] && [ -z "$log" ] && ! echo "$LABELS" | jq -e 'index("no-changelog")' > /dev/null; then
+            echo "src/** changed without a CHANGELOG.md line (or the 'no-changelog' label)" >&2
             exit 1
           fi
 
@@ -286,6 +305,10 @@ jobs:
           PY
       - name: Wheel size (fixed 4 MB ceiling, D41)
         run: python3 tools/check_wheel_size.py dist/roboviva-*.whl
+      - name: Licence allow-list on the built wheel (fonts, licence texts, notices, expression)
+        run: uv run python tools/check_licenses.py --wheel dist/roboviva-*.whl
+      - name: Wheel availability (02 section 8.2; every dependency has a wheel on every target)
+        run: uv run python tools/check_wheel_availability.py
       - name: Checksums
         run: cd dist && sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -395,9 +418,40 @@ jobs:
         working-directory: harness
         run: .venv/bin/python -m pytest --sut=legacy -p no:cacheprovider
 
+  supply-chain:
+    # 07 section 7.1: audit the lock when it (or the Dockerfile) changes; a new advisory against an
+    # unchanged lock must not turn an unrelated pull request red, hence the path filter.  The daily
+    # run on master belongs to scheduled.yml (M28).
+    needs: [changes]
+    if: needs.changes.outputs.deps == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: pip-audit (the lock with hashes, every extra)
+        run: |
+          uv export --frozen --all-extras --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/audit.txt"
+          uv run pip-audit --requirement "$RUNNER_TEMP/audit.txt" --require-hashes --disable-pip
+      - name: dependency-review (new vulnerabilities and denied licences in the lock diff)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-2.0-only, SSPL-1.0, BUSL-1.1  # not AGPL-3.0 compatible, or not free
+
   ci-pass:
     if: always()
-    needs: [changes, lint, types, workflows-lint, repo-checks, layers, schemas, unit, build, harness-new, harness-legacy, docs]
+    needs: [changes, lint, types, workflows-lint, repo-checks, layers, schemas, unit, build, harness-new, harness-legacy, docs, supply-chain]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
