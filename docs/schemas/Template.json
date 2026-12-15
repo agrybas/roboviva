@@ -93,6 +93,11 @@
       "additionalProperties": false,
       "description": "How much information a row carries.",
       "properties": {
+        "column_padding": {
+          "minimum": 0,
+          "title": "Column Padding",
+          "type": "number"
+        },
         "level": {
           "enum": [
             "compact",
@@ -120,7 +125,8 @@
       },
       "required": [
         "level",
-        "row_padding"
+        "row_padding",
+        "column_padding"
       ],
       "title": "Density",
       "type": "object"

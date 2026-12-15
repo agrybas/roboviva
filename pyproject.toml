@@ -8,7 +8,7 @@ version = "0.1.0.dev0"  # static; duplicated in src/roboviva/_version.py, a unit
 description = "Cycling cue sheets from navigation routes"
 readme = "README.md"
 requires-python = ">=3.12"
-license = "AGPL-3.0-or-later"
+license = "AGPL-3.0-or-later AND OFL-1.1"  # the code, and the bundled OFL fonts
 license-files = ["LICENSE", "src/roboviva/renderers/pdf/assets/fonts/licenses/*"]
 dependencies = [
   "reportlab>=5.1,<6",
@@ -204,7 +204,7 @@ forbidden_modules = ["roboviva.pipeline", "roboviva.providers", "roboviva.render
                      "reportlab", "PIL", "truststore"]
 
 [[tool.importlinter.contracts]]
-name = "the pdf markup rewrite and the font table are leaves of the renderer"
+name = "the pdf markup rewrite is a pure leaf"
 type = "forbidden"
 source_modules = ["roboviva.renderers.pdf.markup"]
 forbidden_modules = ["roboviva.sheet", "roboviva.templates", "roboviva.pipeline", "roboviva.providers",

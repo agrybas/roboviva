@@ -171,7 +171,10 @@ def FakeTemplate(
             ),
             grid_width=0.25, repeat_rows=1,
         ),
-        density=Density(level="compact", row_padding=2.0, show_notes=False, show_elevation=False),
+        density=Density(
+            level="compact", row_padding=2.0, column_padding=3.0, show_notes=False,
+            show_elevation=False,
+        ),
         labels=Labels(
             column_heads=("Tour", "Bei", "Auf", "Fur"),
             footer="Seite {page} von {pages}",

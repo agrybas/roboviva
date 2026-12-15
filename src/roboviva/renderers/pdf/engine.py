@@ -4,11 +4,12 @@
 
 Every pinned value is read from the ``CueSheet`` (page, margins, font, sizes, columns, grid,
 head and row backgrounds); every unpinned presentation value is read from ``sheet.template``
-(``layout.column_gap``, ``density.row_padding``, ``typography.symbol_scale``). The constants here
+(``layout.column_gap``, ``density.row_padding`` (above and below the text),
+``density.column_padding`` (left and right) and ``typography.symbol_scale``). The constants here
 are algorithmic only: the line height ratio and the clamps.
 
 Column widths: a column's ``width`` is the width of its *text*, like LaTeX ``p{...}``; the table
-cell is that plus ``row_padding`` on both sides. An ``auto`` column takes the width of its
+cell is that plus ``column_padding`` on both sides. An ``auto`` column takes the width of its
 widest cell (the longest unbreakable word if the column wraps, the whole line if it does not)
 plus the padding, and every column is then scaled down if the row would not fit the frame.
 """
@@ -111,7 +112,8 @@ def render(sheet: CueSheet) -> bytes:
     coverage = ensure_fonts().coverage
     body = sheet.font.size
     symbol_size = body * template.typography.symbol_scale
-    padding = template.density.row_padding
+    pad_x = template.density.column_padding
+    pad_y = template.density.row_padding
     width, height = sheet.page.size
     margins = sheet.page.margins
     gap = template.layout.column_gap
@@ -129,23 +131,24 @@ def render(sheet: CueSheet) -> bytes:
     table = sheet.table
     texts = [list(table.head.cells)] + [[r.go, r.at, r.on, r.for_] for r in table.rows]
     cells = [[para(t, s) for t, s in zip(row, column_styles, strict=True)] for row in texts]
-    widths = _column_widths(table.columns, cells, padding, frame_width)
+    widths = _column_widths(table.columns, cells, pad_x, frame_width)
     head_height = max(
-        float(p.wrap(w - 2 * padding, _UNBOUNDED)[1]) for p, w in zip(cells[0], widths, strict=True)
+        float(p.wrap(w - 2 * pad_x, _UNBOUNDED)[1]) for p, w in zip(cells[0], widths, strict=True)
     )
     # a row must fit a frame together with the head that repeats above it
-    limit = frame_height - head_height - 4 * padding - 1
+    limit = frame_height - head_height - 4 * pad_y - 1
     data: list[list[Any]] = [
-        [_fit_cell(p, w - 2 * padding, limit) for p, w in zip(row, widths, strict=True)]
+        [_fit_cell(p, w - 2 * pad_x, limit) for p, w in zip(row, widths, strict=True)]
         for row in cells
     ]
 
     commands: list[tuple[Any, ...]] = [
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), padding),
-        ("RIGHTPADDING", (0, 0), (-1, -1), padding),
-        ("TOPPADDING", (0, 0), (-1, -1), padding),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), padding),
+        ("FONTNAME", (0, 0), (-1, -1), family),  # never ReportLab's default base-14 face
+        ("LEFTPADDING", (0, 0), (-1, -1), pad_x),
+        ("RIGHTPADDING", (0, 0), (-1, -1), pad_x),
+        ("TOPPADDING", (0, 0), (-1, -1), pad_y),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), pad_y),
         ("BACKGROUND", (0, 0), (-1, 0), HexColor(table.head.background)),
     ]
     if table.grid.width > 0:
@@ -235,6 +238,7 @@ def render(sheet: CueSheet) -> bytes:
         author="",
         invariant=1,
         pageCompression=1,
+        initialFontName=family,  # not ReportLab's base-14 default
     )
     document.addPageTemplates([PageTemplate(id="sheet", frames=frames, onPage=draw_header)])
     document.build([flowable], canvasmaker=Numbered)

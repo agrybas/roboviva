@@ -32,7 +32,12 @@ def wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_fonts_and_licences_are_in_the_wheel_and_no_other_font(wheel: Path) -> None:
     names = zipfile.ZipFile(wheel).namelist()
-    fonts = sorted(n.removeprefix(FONTS) for n in names if n.lower().endswith((".ttf", ".otf")))
+    fonts = sorted(
+        n.removeprefix(FONTS)
+        for n in names
+        if n.lower().endswith((".ttf", ".otf", ".ttc", ".otc", ".woff", ".woff2", ".pfb", ".pfa"))
+        or n.lower().endswith((".afm", ".dfont"))
+    )
     assert fonts == [
         "LiberationSans-Bold.ttf",
         "LiberationSans-BoldItalic.ttf",
@@ -56,3 +61,10 @@ def test_the_wheel_is_under_the_fixed_ceiling(wheel: Path) -> None:
     spec.loader.exec_module(tool)
     assert tool.check(wheel) is None
     assert wheel.stat().st_size < tool.MAX_WHEEL_BYTES // 2  # about 1 MB measured
+
+
+def test_the_licence_metadata_covers_the_code_and_the_fonts(wheel: Path) -> None:
+    with zipfile.ZipFile(wheel) as archive:
+        (name,) = [n for n in archive.namelist() if n.endswith(".dist-info/METADATA")]
+        metadata = archive.read(name).decode("utf-8")
+    assert "License-Expression: AGPL-3.0-or-later AND OFL-1.1" in metadata

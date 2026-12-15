@@ -1,4 +1,7 @@
-RobovivaSymbols.ttf
+RobovivaSymbols.ttf is a Modified Version of Noto Sans Symbols 2 and is distributed
+under the SIL Open Font License 1.1 (see NotoSansSymbols2-OFL.txt). The outlines of
+U+26F0, U+21D2 and U+FFFD are also available separately under CC0 1.0.
+
 
 Glyphs U+26A0 and U+271A are outlines copied from Noto Sans Symbols 2 v2.008
 (https://github.com/notofonts/symbols), Copyright 2022 The Noto Project Authors,

@@ -2,11 +2,15 @@
 # Copyright (C) 2026 Roboviva contributors
 """The PDF renderer end to end with the real ReportLab (02 section 5.6, 06 sections 6.1 and 6.2)."""
 
+import importlib.util
 import io
 import json
 import re
+import sys
 import threading
+from collections.abc import Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -148,6 +152,15 @@ def test_no_timestamp_and_no_random_id() -> None:
 # ---------------------------------------------------------------------------
 # Page, layout and text layer
 # ---------------------------------------------------------------------------
+def test_every_font_in_the_pdf_is_an_embedded_subset() -> None:
+    """No base-14 reference (ReportLab's default Helvetica) is left in the output."""
+    for template in TEMPLATES.values():
+        data = render(long_route(5), template)
+        names = set(re.findall(rb"/BaseFont /(\S+)", data))
+        assert names
+        assert all(re.match(rb"[A-Z]{6}\+", n) for n in names), names
+
+
 def test_classic_is_us_letter() -> None:
     page = reader(render(sample_route())).pages[0]
     assert (round(float(page.mediabox.width)), round(float(page.mediabox.height))) == (612, 792)
@@ -202,7 +215,7 @@ def test_the_title_is_the_plain_route_name() -> None:
 
 
 def test_page_counts_match_the_legacy_goldens() -> None:
-    """row_padding is calibrated so every route legacy rendered has the same page count."""
+    """The paddings are calibrated so every route legacy rendered has the legacy page count."""
     corpus = {
         c["name"]: c
         for c in json.loads((HARNESS / "corpus/markup/documents.json").read_text(encoding="utf-8"))
@@ -216,6 +229,109 @@ def test_page_counts_match_the_legacy_goldens() -> None:
         assert len(reader(data).pages) == g["result"]["page_count"], g["name"]
         checked += 1
     assert checked >= 15
+
+
+@pytest.fixture(scope="module")
+def ops() -> Iterator[Any]:
+    """The harness operations, loaded the way the harness loads them (the repo's own tree)."""
+    sys.path.insert(0, str(HARNESS / "tests"))
+    sys.modules.pop("new_backend", None)
+    try:
+        import new_backend
+
+        yield new_backend.Ops()
+    finally:
+        sys.path.remove(str(HARNESS / "tests"))
+        sys.modules.pop("new_backend", None)
+
+
+def _cuesheet() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("harness_cuesheet", HARNESS / "tests/cuesheet.py")
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _approval() -> list[dict[str, Any]]:
+    return list(json.loads((HARNESS / "golden/approval/index.json").read_text(encoding="utf-8")))
+
+
+def _approval_route(ops: Any, golden: dict[str, Any]) -> Route:
+    recorded = HARNESS / "corpus/approval" / f"{golden['name']}-{golden['route_id']}.json"
+    response = json.loads(recorded.read_text(encoding="utf-8"))["response"]
+    script = [{"status": 200, "headers": {"ETag": response["etag"]}, "body": response["body"]}]
+    fetched = ops.fetch_json(golden["route_id"], None, script)
+    assert fetched["ok"]
+    return Route.model_validate(fetched["route"])
+
+
+@pytest.mark.parametrize(
+    "golden", [g for g in _approval() if g["pdf"]["rendered"]], ids=lambda g: g["name"]
+)
+def test_approval_routes_have_the_legacy_page_count(ops: Any, golden: dict[str, Any]) -> None:
+    """Derived from the golden: the 8 real routes legacy rendered print on as many pages."""
+    data = render(_approval_route(ops, golden))
+    assert len(reader(data).pages) == golden["pdf"]["page_count"]
+
+
+# ---------------------------------------------------------------------------
+# Companions of the strict xfails (06 section 3.5): the three approval routes legacy could not
+# render keep their PDF checked here, so the xfail on the combined test hides nothing
+# ---------------------------------------------------------------------------
+UNRENDERABLE = ("calculus-block", "greek-name", "japanese-name-and-body")
+
+
+def _words_in_order(route: Route, text: str, *, latin_only: bool) -> str | None:
+    """The first row word missing, in order, from the text layer (None: all found)."""
+    cuesheet = _cuesheet()
+    sheet = build_sheet(route).model_dump(mode="json")
+    words: list[str] = []
+    for row in sheet["table"]["rows"]:
+        for cell in ("at", "on", "for"):
+            words += cuesheet.visible_words(row[cell])
+    if latin_only:  # uncovered characters are replaced by design
+        words = [w for w in (re.findall(r"[a-z0-9]+", w) for w in words) for w in w]
+    missing = cuesheet.words_in_order(words, text)
+    return None if missing is None else str(missing)
+
+
+@pytest.mark.parametrize("name", UNRENDERABLE)
+def test_the_routes_legacy_could_not_render_render_here(ops: Any, name: str) -> None:
+    golden = next(g for g in _approval() if g["name"] == name)
+    assert golden["pdf"]["rendered"] is False  # the legacy record this companion stands in for
+    route = _approval_route(ops, golden)
+    data = render(route)
+    pdf = reader(data)
+    assert {
+        (round(float(p.mediabox.width)), round(float(p.mediabox.height))) for p in pdf.pages
+    } == {(612, 792)}
+    assert _words_in_order(route, text_of(data), latin_only=name.startswith("japanese")) is None
+
+
+def test_the_japanese_route_shows_replacement_characters_for_what_liberation_lacks(
+    ops: Any,
+) -> None:
+    golden = next(g for g in _approval() if g["name"] == "japanese-name-and-body")
+    text = text_of(render(_approval_route(ops, golden)))
+    assert "\ufffd" in text
+    assert not any("\u3040" <= c <= "\u9fff" for c in text)  # no CJK in the text layer
+
+
+def test_the_greek_route_keeps_its_greek(ops: Any) -> None:
+    golden = next(g for g in _approval() if g["name"] == "greek-name")
+    route = _approval_route(ops, golden)
+    text = text_of(render(route))
+    assert route.name is not None
+    assert any("\u0370" <= c <= "\u03ff" for c in route.name)
+    assert route.name.split()[0] in text
+
+
+def test_the_caret_route_prints_its_carets(ops: Any) -> None:
+    golden = next(g for g in _approval() if g["name"] == "calculus-block")
+    assert "^" in text_of(render(_approval_route(ops, golden)))
 
 
 # ---------------------------------------------------------------------------
@@ -249,13 +365,15 @@ def test_row_padding_comes_from_the_template() -> None:
     assert roomier - base == pytest.approx(4.0, abs=0.01)  # top and bottom, 2 pt each
 
 
-def test_row_padding_widens_the_cells_too() -> None:
+def test_column_padding_comes_from_the_template() -> None:
     def left(template: Template) -> float:
         return min(x for t, x, _, _ in fragments(render(long_route(8), template)) if t == "0.0")
 
     base = left(CLASSIC)
-    roomier = left(variant(CLASSIC, density={"row_padding": CLASSIC.density.row_padding + 2}))
-    assert roomier != base
+    roomier = left(variant(CLASSIC, density={"column_padding": CLASSIC.density.column_padding + 2}))
+    # a centred table grows by 4 x 4 pt (starts 8 pt further left); the Go cell grows 4 pt and the
+    # At text sits 2 pt further in: -8 + 4 + 2
+    assert roomier - base == pytest.approx(-2.0, abs=0.05)
 
 
 def test_symbol_scale_comes_from_the_template() -> None:

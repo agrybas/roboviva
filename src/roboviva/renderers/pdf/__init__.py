@@ -24,6 +24,7 @@ __all__ = ["PdfRenderer"]
 # ReportLab keeps process-wide state (the font registry, caches, ``rl_config``). Renders are bound
 # by the GIL anyway, so one lock costs nothing and removes the hazard under a threadpool.
 _RENDER_LOCK = threading.Lock()
+_DETAIL_LIMIT = 200  # ReportLab's parser errors quote the whole paragraph: keep log lines short
 
 
 class PdfRenderer:
@@ -45,5 +46,6 @@ class PdfRenderer:
                 raise
             except Exception as exc:
                 raise RenderFailed(
-                    "could not render the pdf sheet", detail=f"{type(exc).__name__}: {exc}"
+                    "could not render the pdf sheet",
+                    detail=f"{type(exc).__name__}: {str(exc)[:_DETAIL_LIMIT]}",
                 ) from exc

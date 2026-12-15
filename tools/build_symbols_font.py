@@ -8,7 +8,7 @@ The font holds five glyphs, all Unicode code points so text extraction stays san
 * U+26A0 (warning sign, the ``danger`` glyph) and U+271A (heavy Greek cross, ``first-aid``): their
   outlines are copied from **Noto Sans Symbols 2** (SIL OFL-1.1, release v2.008).
 * U+26F0 (mountain) is **not in Noto Sans Symbols 2**, so, as 02 section 5.6 provides, it is drawn
-  here as an outline of our own (CC0 / AGPL).
+  here as an outline of our own (CC0 1.0; the file as a whole is OFL-1.1).
 * U+21D2 (rightwards double arrow): the cue sheet prints ``>`` in rider text as this arrow, and
   Liberation Sans does not have it either; drawn here as our own outline.
 * U+FFFD (replacement character): the stand-in for text the body font cannot draw, and Liberation
@@ -22,15 +22,17 @@ Usage:
     build_symbols_font.py SOURCE.ttf               write the font next to the other fonts
     build_symbols_font.py SOURCE.ttf --check       fail unless the committed font is what this
                                                    script builds from SOURCE.ttf
-SOURCE.ttf is ``NotoSansSymbols2/unhinted/ttf/NotoSansSymbols2-Regular.ttf`` of
-NotoSansSymbols2-v2.008.zip (https://github.com/notofonts/symbols/releases).
+SOURCE is NotoSansSymbols2-v2.008.zip itself or its member
+``NotoSansSymbols2/unhinted/ttf/NotoSansSymbols2-Regular.ttf`` (https://github.com/notofonts/symbols/releases).
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import sys
+import zipfile
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
@@ -42,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "src/roboviva/renderers/pdf/assets/fonts/RobovivaSymbols.ttf"
 
 # The files these checksums pin: the zip as released and the one font the build reads from it.
+SOURCE_MEMBER = "NotoSansSymbols2/unhinted/ttf/NotoSansSymbols2-Regular.ttf"
 SOURCE_ZIP_SHA256 = "346c930bbe8eb946701a05c54e9c11a2094dee1d93c387bf1771c0a3e335688f"
 SOURCE_TTF_SHA256 = "c4a0a80f0041ce4be81e2478faad22776d23edb98ae3f0d19bd37044820ecf9d"
 
@@ -75,8 +78,25 @@ DRAWN: dict[int, tuple[str, list[Contour]]] = {
 ADVANCE_DRAWN = 1000
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def load_source(path: Path) -> bytes:
+    """The pinned Noto font's bytes, from the font itself or from the release zip.
+
+    Raises:
+        SystemExit: the file is not the pinned release.
+    """
+    raw = path.read_bytes()
+    if path.suffix == ".zip":
+        if _sha256(raw) != SOURCE_ZIP_SHA256:
+            raise SystemExit(f"{path}: not the pinned NotoSansSymbols2-v2.008.zip")
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            raw = archive.read(SOURCE_MEMBER)
+    if _sha256(raw) != SOURCE_TTF_SHA256:
+        raise SystemExit(f"{path}: not the pinned Noto Sans Symbols 2 v2.008 font")
+    return raw
 
 
 def _noto_glyph(source: TTFont, code_point: int) -> tuple[object, int]:
@@ -99,11 +119,11 @@ def _drawn_glyph(contours: list[Contour]) -> object:
     return pen.glyph()
 
 
-def build(source_path: Path) -> bytes:
-    """The font file's bytes, built from the Noto font at ``source_path``."""
-    source = TTFont(source_path)
+def build(source_bytes: bytes) -> bytes:
+    """The font file's bytes, built from the bytes of the Noto font."""
+    source = TTFont(io.BytesIO(source_bytes))
     if source["head"].unitsPerEm != UNITS:
-        raise SystemExit(f"{source_path}: expected {UNITS} units per em")
+        raise SystemExit(f"expected {UNITS} units per em")
 
     glyphs: dict[str, object] = {".notdef": TTGlyphPen(None).glyph()}
     advances: dict[str, int] = {".notdef": ADVANCE_DRAWN}
@@ -152,25 +172,19 @@ def build(source_path: Path) -> bytes:
     builder.setupPost(keepGlyphNames=True)
     head = builder.font["head"]
     head.created = head.modified = EPOCH + 2_082_844_800  # TrueType epoch is 1904-01-01
-    out = Path(".symbols-build.tmp")
-    try:
-        builder.save(out)
-        return out.read_bytes()
-    finally:
-        out.unlink(missing_ok=True)
+    buffer = io.BytesIO()
+    builder.save(buffer)
+    return buffer.getvalue()
 
 
 def main(argv: list[str] | None = None) -> int:
     """Build the font, or with ``--check`` compare it with the committed one."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-    parser.add_argument("source", type=Path, help="NotoSansSymbols2-Regular.ttf (unhinted)")
+    parser.add_argument("source", type=Path, help="the release zip, or its unhinted Regular.ttf")
     parser.add_argument("--check", action="store_true", help="compare, do not write")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
-    if _sha256(args.source) != SOURCE_TTF_SHA256:
-        print(f"{args.source}: not the pinned Noto Sans Symbols 2 v2.008 file", file=sys.stderr)
-        return 2
-    data = build(args.source)
+    data = build(load_source(args.source))
     if args.check:
         if args.output.read_bytes() != data:
             print(f"{args.output} is not what this script builds", file=sys.stderr)

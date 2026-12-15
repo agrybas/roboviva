@@ -8,8 +8,11 @@ the cache-hit assertions join with M10 (they need the CLI adapter and the PDF re
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
+
+ROOT = Path(__file__).resolve().parents[2]  # the snippets name tests/support relative to it
 
 HEAVY = (
     "pydantic",
@@ -30,7 +33,11 @@ HEAVY = (
 def _modules_after(statement: str) -> set[str]:
     code = f"import sys; {statement}; print('\\n'.join(sys.modules))"
     out = subprocess.run(
-        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=ROOT,
     ).stdout
     return set(out.split())
 
@@ -170,3 +177,27 @@ assert 'roboviva.renderers.pdf' in sys.modules
 """
     modules = _modules_after(f"exec({code!r})")
     assert _loaded(modules, ("reportlab", "PIL")) == []
+
+
+def test_two_threads_making_the_first_render_at_once_agree() -> None:
+    """The first-registration race: fonts are registered under a lock inside the render lock."""
+    code = """
+import threading
+from roboviva.model import Route
+from roboviva.renderers.pdf import PdfRenderer
+from roboviva.sheet.builder import build_sheet
+
+sheet = build_sheet(Route(entries=(), length_mi=0.0, id=1, name=None, elevation_gain_ft=None))
+results = []
+barrier = threading.Barrier(4)
+
+def work():
+    barrier.wait()
+    results.append(PdfRenderer().render(sheet))
+
+threads = [threading.Thread(target=work) for _ in range(4)]
+[t.start() for t in threads]
+[t.join() for t in threads]
+assert len(results) == 4 and len(set(results)) == 1
+"""
+    _modules_after(f"exec({code!r})")

@@ -211,6 +211,7 @@ class TestModel:
             ("layout", "column_gap"),
             ("layout", "grid_width"),
             ("density", "row_padding"),
+            ("density", "column_padding"),
         ],
     )
     def test_non_finite_numbers_are_rejected(self, section: str, field: str, value: float) -> None:
@@ -382,10 +383,11 @@ class TestClassic:
 
     def test_unpinned_parameters(self) -> None:
         # In no golden. column_gap is LaTeX's default \columnsep (the legacy preamble sets none);
-        # row_padding (calibrated against the legacy page counts in M8, see classic.py and
-        # test_pdf_render.py) and symbol_scale are the 02 section 11.4 values.
+        # the paddings (calibrated in M8 against the legacy page counts, see classic.py and
+        # test_pdf_render.py) and symbol_scale are not in any golden.
         assert CLASSIC.layout.column_gap == 10
-        assert CLASSIC.density.row_padding == 4.0
+        assert CLASSIC.density.row_padding == 1.5
+        assert CLASSIC.density.column_padding == 6.0
         assert CLASSIC.typography.symbol_scale == 1.25
         assert CLASSIC.density.level == "normal"
         assert not CLASSIC.layout.printer_friendly
@@ -774,7 +776,10 @@ def _template_parameters(draw: st.DrawFn) -> dict[str, Any]:
     }
     if draw(st.booleans()):
         base["colors"]["printer"] = None
-    base["density"] |= {"row_padding": draw(_FINITE_OR_NOT)}
+    base["density"] |= {
+        "row_padding": draw(_FINITE_OR_NOT),
+        "column_padding": draw(_FINITE_OR_NOT),
+    }
     base["labels"] |= {
         "footer": draw(_TEXT),
         "route_number": draw(_TEXT),

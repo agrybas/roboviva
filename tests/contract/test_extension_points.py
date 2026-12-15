@@ -7,8 +7,10 @@ that need the real sheet builder and the real PDF renderer arrive with M7 and M8
 """
 
 import dataclasses
+import io
 
 import pytest
+from pypdf import PdfReader
 from roboviva_testing.fakes import FakeProvider, FakeRenderer, FakeTemplate, sample_route
 from roboviva_testing.world import World
 
@@ -16,6 +18,7 @@ from roboviva import __version__
 from roboviva.api import generate
 from roboviva.contract import Outcome, Request
 from roboviva.errors import InvalidRequest, InvalidSource
+from roboviva.renderers.pdf import PdfRenderer
 from roboviva.stores.memory import InMemoryBlobStore
 
 
@@ -77,6 +80,18 @@ def test_the_medium_must_match_the_template(world: World) -> None:
 
 
 class TestFakeTemplateEndToEnd:
+    def test_the_real_pdf_renderer_makes_an_a4_sheet_of_the_fake_template(
+        self, world: World
+    ) -> None:
+        renderers = type(world.svc.renderers).default()
+        renderers.register(PdfRenderer())
+        svc = dataclasses.replace(world.svc, renderers=renderers)
+        result = generate(Request(source="fake:1", template="fake-a4"), svc)
+        assert result.data is not None
+        page = PdfReader(io.BytesIO(result.data)).pages[0]
+        assert (round(float(page.mediabox.width)), round(float(page.mediabox.height))) == (595, 842)
+        assert "Seite 1 von 1" in page.extract_text()
+
     def test_the_key_is_qualified_and_classic_stays_unqualified(self, world: World) -> None:
         classic = generate(Request(source="fake:1"), world.svc)
         fake = generate(Request(source="fake:1", template="fake-a4"), world.svc)

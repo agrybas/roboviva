@@ -8,18 +8,24 @@ the weekly "next" leg runs the rest.
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 import roboviva.api as api
 
+ROOT = Path(__file__).resolve().parents[2]
 LISTED = ["roboviva.pipeline.finalize", "roboviva.sheet.builder"]
 NEXT = pytest.mark.skipif(sys.version_info < (3, 15), reason="PEP 810 lazy imports need 3.15")
 
 
 def _run(code: str) -> str:
     return subprocess.run(
-        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=ROOT,
     ).stdout
 
 

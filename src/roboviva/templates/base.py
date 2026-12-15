@@ -129,7 +129,10 @@ class Density(Model):
     level: Literal["compact", "normal", "relaxed"]
     row_padding: float = Field(
         ge=0, allow_inf_nan=False
-    )  # pt of cell padding (read by the renderer)
+    )  # pt of cell padding above and below the text (read by the renderer)
+    column_padding: float = Field(
+        ge=0, allow_inf_nan=False
+    )  # pt of cell padding left and right of the text (read by the renderer)
     show_notes: bool = True  # false: the italic second line is omitted from the On cell
     show_elevation: bool = True  # false: the climb figure is omitted from the header
 
