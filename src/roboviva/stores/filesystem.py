@@ -25,6 +25,13 @@ Design:
   on every platform.
 * Writes raise ``OSError`` (D30), scrubbed of paths: only the errno and its standard text remain.
   Read errors are a miss. ``generate`` turns the first into ``StorageFailed`` or a warning.
+* A read-modify-write of the sidecar (``Cache.put``, ``Cache.delete``) re-reads it just before
+  writing and gives up if the blob changed meanwhile, so a blob that commits during the call is not
+  rolled back; the remaining window is the few microseconds between that read and the rename.
+* The sweep compares ``time.time()`` with file mtimes: on a network filesystem whose clock is off
+  by more than ``_GRACE``, a fresh unreferenced blob may be swept early, which is only a miss.
+  ``fsync`` is the platform's (on macOS it does not flush the drive's cache; ``F_FULLFSYNC`` is not
+  used).
 * No lock, no eviction thread. On Windows a write may fail with a sharing violation while a reader
   holds the target open (Python opens without ``FILE_SHARE_DELETE``); sidecars are tiny and
   blobs are never replaced, so the window is a few microseconds and a short retry covers it.
@@ -93,7 +100,9 @@ def _checked_key(key: str) -> list[str]:
     validate_key(key)
     parts = key.split("/")
     for part in parts:
-        if part.endswith(".") or part.split(".", 1)[0] in _WINDOWS_RESERVED:
+        reserved = part.split(".", 1)[0] in _WINDOWS_RESERVED
+        # a component shaped like a digest could nest under another key's blob file
+        if part.endswith(".") or reserved or _SHA256.fullmatch(part):
             raise ValueError("invalid artifact key")
     return parts
 
@@ -216,6 +225,12 @@ def _entry_from(doc: Mapping[str, Any], metadata: Mapping[str, Any]) -> CacheEnt
         return None
 
 
+def _digest_of(doc: Mapping[str, Any] | None) -> object:
+    """The blob digest a sidecar names (None for no sidecar or no blob), to compare two reads."""
+    described = None if doc is None else _doc_blob(doc)
+    return None if described is None else described.get("sha256")
+
+
 def _dump(doc: Mapping[str, Any]) -> bytes:
     return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
@@ -311,8 +326,9 @@ class FileSystemCache:
         metadata = None if described is None else described.get("metadata")
         if isinstance(metadata, dict) and not _agrees(entry, metadata):
             return
+        digest = _digest_of(doc)
         doc["entry"] = entry.model_dump(mode="json")
-        self._fs.write(meta, _dump(doc))
+        self._write_unless_superseded(meta, doc, digest)
 
     def delete(self, key: str) -> bool:
         """Forget the entry (the blob stays); whether one existed."""
@@ -330,9 +346,23 @@ class FileSystemCache:
             if described is None:
                 self._fs.remove(meta)
             else:
+                digest = _digest_of(doc)
                 doc["entry"] = None
-                self._fs.write(meta, _dump(doc))
+                self._write_unless_superseded(meta, doc, digest)
         return existed
+
+    def _write_unless_superseded(self, meta: str, doc: dict[str, Any], digest: object) -> None:
+        """Write ``doc`` unless a blob writer moved the sidecar to another blob since it was read.
+
+        ``put`` and ``delete`` read the sidecar, change its entry and write it back. A blob writer
+        that commits in between would be rolled back to the blob this call read. Reading the
+        sidecar again just before the write leaves a window of microseconds instead of the whole
+        operation (a lock-free store cannot close it): the call is then ordered before the newer
+        blob, whose own ``META_*`` metadata supplies the entry.
+        """
+        if _digest_of(self._fs.read_doc(meta)) != digest:
+            return
+        self._fs.write(meta, _dump(doc))
 
     def entries(self) -> Iterable[tuple[str, CacheEntry]]:
         """A snapshot of every committed (key, entry) pair; stray and corrupt files are skipped."""

@@ -186,7 +186,8 @@ class TestTraversal:
         "key",
         ["../x", "a/../../x", "/abs", "a\\b", "a\x00b", "C:/x", "c:x", "a//b", "", ".hidden/x",
          "a/.x", "./a", "a/", "A/b", "con/x.pdf", "a/nul.pdf", "a/aux", "a/com1.txt", "a/lpt9.pdf",
-         "a/x.", "a/CON", "a/b ", "a/ b", "\u2026/x", "a/b:stream", "a/b*", "a/b?"],
+         "a/x.", "a/CON", "a/b ", "a/ b", "\u2026/x", "a/b:stream", "a/b*", "a/b?",
+         "fake/1.pdf/" + "ab" * 32],
     )  # fmt: skip
     def test_unsafe_keys_never_touch_the_disk(self, root: Path, key: str) -> None:
         blobs, cache = FileSystemBlobStore(root), FileSystemCache(root)
@@ -543,6 +544,59 @@ class TestCrashAndConcurrency:
         assert True in synced  # the unlinks are made durable too
 
 
+class TestSidecarRollback:
+    """A blob that commits during ``Cache.put``/``delete`` is not rolled back."""
+
+    @staticmethod
+    def _commit_during(
+        monkeypatch: pytest.MonkeyPatch, root: Path, after_reads: int, data: bytes
+    ) -> None:
+        """Let a blob writer commit ``data`` right after the ``after_reads``-th sidecar read."""
+        real = filesystem._Root.read_doc
+        reads = 0
+
+        def read_doc(self: filesystem._Root, path: str) -> dict[str, object] | None:
+            nonlocal reads
+            doc = real(self, path)
+            reads += 1
+            if reads == after_reads:
+                FileSystemBlobStore(root).put(
+                    "fake/1.pdf", data, content_type=_PDF, metadata=_meta(2)
+                )
+            return doc
+
+        monkeypatch.setattr(filesystem._Root, "read_doc", read_doc)
+
+    def test_put_does_not_roll_back_a_blob_committed_after_it_read_the_sidecar(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        FileSystemBlobStore(root).put("fake/1.pdf", b"Y-bytes", content_type=_PDF)
+        self._commit_during(monkeypatch, root, after_reads=1, data=b"X-bytes")
+        FileSystemCache(root).put("fake/1.pdf", _ENTRY)
+        monkeypatch.undo()
+        assert FileSystemBlobStore(root).get("fake/1.pdf") == b"X-bytes"
+        entry = FileSystemCache(root).get("fake/1.pdf")
+        assert entry is not None
+        assert entry.validator == "v2"  # the newer blob's own entry, not the superseded one
+
+    def test_delete_does_not_roll_back_a_blob_committed_after_it_read_the_sidecar(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _commit(root, data=b"Y-bytes")
+        self._commit_during(monkeypatch, root, after_reads=1, data=b"X-bytes")
+        assert FileSystemCache(root).delete("fake/1.pdf") is True
+        monkeypatch.undo()
+        assert FileSystemBlobStore(root).get("fake/1.pdf") == b"X-bytes"
+
+    def test_without_a_race_put_and_delete_still_write(self, root: Path) -> None:
+        _commit(root)
+        cache = FileSystemCache(root)
+        assert cache.delete("fake/1.pdf") is True
+        assert cache.get("fake/1.pdf") is None
+        cache.put("fake/1.pdf", _ENTRY)
+        assert cache.get("fake/1.pdf") == _ENTRY
+
+
 class TestSweep:
     def _age(self, path: Path, seconds: float) -> None:
         then = time.time() - seconds
@@ -586,6 +640,26 @@ class TestSweep:
         assert not old_meta.exists()
         assert young.exists()
         assert other.exists()  # another key's temp file is not ours to touch
+
+    def test_a_writer_stalled_past_the_grace_period_causes_a_miss_never_stale_bytes(
+        self, root: Path
+    ) -> None:
+        blobs = FileSystemBlobStore(root)
+        # writer B stored its blob and then stalled before its sidecar
+        stalled = _blob_file(root, data=b"B-bytes")
+        filesystem._Root(root).write(str(stalled), b"B-bytes")
+        self._age(stalled, 3600)
+        blobs.put("fake/1.pdf", b"A-bytes", content_type=_PDF, metadata=_meta(1))  # A sweeps it
+        assert not stalled.exists()
+        info = blobs.stat("fake/1.pdf")
+        assert info is not None
+        described = info.model_dump(mode="json", exclude={"key"})
+        described.update(size=7, sha256=hashlib.sha256(b"B-bytes").hexdigest())
+        meta = root / "meta" / "fake" / "1.pdf.json"
+        meta.write_bytes(filesystem._dump({"blob": described}))  # B resumes and commits
+        assert blobs.get("fake/1.pdf") is None
+        assert blobs.stat("fake/1.pdf") is None
+        assert FileSystemCache(root).get("fake/1.pdf") is None
 
     def test_delete_removes_every_blob_of_the_key(self, root: Path) -> None:
         blobs = FileSystemBlobStore(root)
