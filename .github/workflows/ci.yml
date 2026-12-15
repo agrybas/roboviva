@@ -284,6 +284,8 @@ jobs:
               sys.exit("roboviva/py.typed is missing from the wheel")
           print(f"{wheel}: {len(names)} entries ok")
           PY
+      - name: Wheel size (fixed 4 MB ceiling, D41)
+        run: python3 tools/check_wheel_size.py dist/roboviva-*.whl
       - name: Checksums
         run: cd dist && sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

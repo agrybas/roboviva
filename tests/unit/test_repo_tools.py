@@ -123,3 +123,15 @@ def test_lazy_modules_rules(tmp_path: Path) -> None:
     keyword = tmp_path / "kw.py"
     keyword.write_text("lazy import json\n", encoding="utf-8")
     assert any("keyword" in p for p in mod.check_file(keyword, None))
+
+
+def test_wheel_size_ceiling_is_four_megabytes(tmp_path: Path) -> None:
+    mod = _load("check_wheel_size")
+    assert mod.MAX_WHEEL_BYTES == 4 * 1024 * 1024
+    small = tmp_path / "small.whl"
+    small.write_bytes(b"x" * 10)
+    big = tmp_path / "big.whl"
+    big.write_bytes(b"x" * (mod.MAX_WHEEL_BYTES + 1))
+    assert mod.main([str(small)]) == 0
+    assert mod.main([str(big)]) == 1
+    assert mod.main([]) == 2

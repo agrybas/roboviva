@@ -9,7 +9,7 @@ description = "Cycling cue sheets from navigation routes"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
-license-files = ["LICENSE"]  # TODO(M-fonts): add "src/roboviva/renderers/pdf/assets/fonts/licenses/*" with the fonts
+license-files = ["LICENSE", "src/roboviva/renderers/pdf/assets/fonts/licenses/*"]
 dependencies = [
   "reportlab>=5.1,<6",
   "pydantic>=2.12,<3",
@@ -83,6 +83,12 @@ enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "po
 # the test_*.py files) are not, and are only reached through the override below.
 files = ["src", "tests", "tools", "harness/tests/new_backend*.py", "harness/tests/divergences.py"]
 mypy_path = "harness/tests:tests/support"
+
+[[tool.mypy.overrides]]
+# fonttools is a dev-only dependency of tools/build_symbols_font.py and ships no type information
+module = ["fontTools", "fontTools.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["sut", "cuesheet", "tex2markup"]
