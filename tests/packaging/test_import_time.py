@@ -2,8 +2,9 @@
 # Copyright (C) 2026 Roboviva contributors
 """The module-set gate: where pydantic may load (02 section 8.1).
 
-M2 covers `import roboviva`, `roboviva.errors` and `roboviva.providers.hints`; the CLI help path and
-the cache-hit assertions join with M10 (they need the CLI adapter and the PDF renderer).
+Covers `import roboviva`, the lazy exports, `generate` access, the PDF renderer and `preload()`, and
+the cache hit. The fast path's own set (`_version`, `_userdirs`, `errors`, `providers.hints`) is in
+`test_help_path.py`; the assertions that need `roboviva.adapters.cli` arrive with the CLI adapter.
 """
 
 import subprocess
