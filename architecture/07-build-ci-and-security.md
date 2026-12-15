@@ -53,6 +53,74 @@ type = "forbidden"
 source_modules = ["roboviva.renderers"]
 forbidden_modules = ["roboviva.pipeline", "roboviva.providers"]
 
+
+# The contracts below belong to the core track: layering rules of 02 sections 3 to 5 and 8, one per layer (added with the code they guard)
+[[tool.importlinter.contracts]]
+name = "pipeline stages are provider-neutral"
+type = "forbidden"
+source_modules = ["roboviva.pipeline"]
+forbidden_modules = ["roboviva.providers", "roboviva.sheet", "roboviva.renderers",
+                     "roboviva.templates", "roboviva.net", "roboviva.stores", "roboviva.api",
+                     "roboviva.services"]
+
+[[tool.importlinter.contracts]]
+name = "providers see the ports, not their implementations"
+type = "forbidden"
+source_modules = ["roboviva.providers"]
+forbidden_modules = ["roboviva.net", "roboviva.stores", "roboviva.sheet", "roboviva.renderers",
+                     "roboviva.templates", "roboviva.api", "roboviva.services"]
+
+[[tool.importlinter.contracts]]
+name = "templates are plain data over the model"
+type = "forbidden"
+source_modules = ["roboviva.templates"]
+forbidden_modules = ["roboviva.pipeline", "roboviva.providers", "roboviva.sheet",
+                     "roboviva.renderers", "roboviva.net", "roboviva.stores", "roboviva.api",
+                     "roboviva.services", "roboviva.contract", "roboviva.settings",
+                     "roboviva.events", "roboviva.ports", "reportlab", "PIL", "truststore"]
+
+[[tool.importlinter.contracts]]
+name = "the net client is a leaf"
+type = "forbidden"
+source_modules = ["roboviva.net"]
+forbidden_modules = ["roboviva.providers", "roboviva.pipeline", "roboviva.sheet", "roboviva.model",
+                     "roboviva.renderers", "roboviva.templates", "roboviva.stores", "roboviva.api",
+                     "roboviva.services"]
+
+[[tool.importlinter.contracts]]
+name = "the markup boundary is self-contained"
+type = "forbidden"
+source_modules = ["roboviva.sheet.markup"]
+forbidden_modules = ["roboviva.sheet.model", "roboviva.sheet.rows", "roboviva.sheet.builder",
+                     "roboviva.templates", "roboviva.pipeline", "roboviva.providers",
+                     "roboviva.renderers", "roboviva.net", "roboviva.stores", "roboviva.api",
+                     "roboviva.services", "reportlab", "PIL", "truststore"]
+
+[[tool.importlinter.contracts]]
+name = "the sheet builds from the model and the template data only"
+type = "forbidden"
+source_modules = ["roboviva.sheet"]
+forbidden_modules = ["roboviva.pipeline", "roboviva.providers", "roboviva.renderers",
+                     "roboviva.net", "roboviva.stores", "roboviva.api", "roboviva.services",
+                     "roboviva.contract", "roboviva.settings", "roboviva.events", "roboviva.ports",
+                     "reportlab", "PIL", "truststore"]
+
+[[tool.importlinter.contracts]]
+name = "the pdf markup rewrite is a pure leaf"
+type = "forbidden"
+source_modules = ["roboviva.renderers.pdf.markup"]
+forbidden_modules = ["roboviva.sheet", "roboviva.templates", "roboviva.pipeline", "roboviva.providers",
+                     "roboviva.net", "roboviva.stores", "roboviva.api", "roboviva.services",
+                     "roboviva.model", "reportlab", "PIL", "truststore", "pydantic"]
+
+[[tool.importlinter.contracts]]
+name = "the filesystem store is stdlib, the ports and the key rules only"
+type = "forbidden"
+source_modules = ["roboviva.stores.filesystem", "roboviva.stores.keys"]
+forbidden_modules = ["roboviva.api", "roboviva.services", "roboviva.pipeline", "roboviva.providers",
+                     "roboviva.sheet", "roboviva.renderers", "roboviva.templates", "roboviva.net",
+                     "roboviva.settings", "roboviva.events", "reportlab", "PIL", "truststore"]
+
 [[tool.importlinter.contracts]]       # 3. no server or cloud stack, and no other adapter, behind the CLI (indirect chains are checked)
 name = "cli is isolated from the server and cloud adapters"
 type = "forbidden"
@@ -81,7 +149,7 @@ forbidden_modules = ["roboviva.pipeline", "roboviva.sheet", "roboviva.providers"
                      "roboviva.adapters.http"]
 ```
 
-These contracts are the one canonical copy; `02-core-library.md` refers to them. The CLI's lazy `roboviva.adapters.cli -> roboviva.adapters.cli._run` edge is not a source of contract 4 and needs no ignore. Contract 3 cannot forbid `pydantic`: the CLI's generate path legitimately imports core models. Contract 4 is expressed on the help-path modules as separate source modules, because static analysis sees function-level imports and the CLI's `main()` imports the run module only after argument parsing. The runtime gate in section 3.1 catches what static analysis cannot (lazy `__getattr__` loads, third-party side effects).
+These contracts are the one canonical copy; `02-core-library.md` refers to them. The eight contracts after "renderers do not reach back" were added by the core track: each layer is forbidden to reach upward or sideways (pipeline stages are provider-neutral; providers see the ports, not the net client or the stores; templates are plain data; `net` is a leaf; the markup boundary, the sheet builder, the pdf markup rewrite and the filesystem store each import only what their section of 02 names). import-linter fails on a module that does not exist, so a contract lists only modules that exist, and the contracts that name `roboviva.adapters` (1, 3, 5, and the adapter entries of 2 and 4) are added with the first adapter; until then `tests/unit/test_core_isolation.py` scans the core's source for contract 1. The CLI's lazy `roboviva.adapters.cli -> roboviva.adapters.cli._run` edge is not a source of contract 4 and needs no ignore. Contract 3 cannot forbid `pydantic`: the CLI's generate path legitimately imports core models. Contract 4 is expressed on the help-path modules as separate source modules, because static analysis sees function-level imports and the CLI's `main()` imports the run module only after argument parsing. The runtime gate in section 3.1 catches what static analysis cannot (lazy `__getattr__` loads, third-party side effects).
 
 ruff `TID251` banned APIs (messages explain the rule):
 
@@ -100,11 +168,13 @@ ruff `TID251` banned APIs (messages explain the rule):
 - `check_headers.py`: every `.py` file carries the AGPL-3.0-or-later SPDX line and copyright notice.
 - `check_licenses.py`: dependency and font licence allow-list (section 7.4).
 - `check_wheel_size.py`: wheel-size gate (section 3.2).
+- `check_wheel_availability.py`: every dependency resolves wheels-only for every supported interpreter and platform (02 section 8.2; `--next` adds 3.15).
 - `check_fixtures.py`: committed adapter fixtures (recorded Lambda events, cross-check cases, approval routes) contain no account ids, IP addresses or tokens.
 - `check_lazy_modules.py`: enforces the `__lazy_modules__` rules of `02-core-library.md`, section 8.4: every listed name is also imported by a plain module-level `import` statement outside `try`/`with` in the same file, the list is declared only in the modules the specification names (and never in a model module), and no `lazy import` keyword appears anywhere.
 - `check_python_pin.py`: `.python-version` is an exact `3.14.x`; its minor equals the Dockerfile base-image tag minor, the Lambda `--python-version`/`Runtime` minor and the CI pin; and its patch equals the patch reported by the digest-pinned base image (the `image` job passes `python -V` from the built image).
 - Text files are opened with an explicit `encoding="utf-8"`: the UTF-8-by-default mode of 3.15 (PEP 686) would hide a violation on the 3.15 "next" leg, so the 3.12 floor leg runs the test suite with `-X warn_default_encoding -W error::EncodingWarning`.
 - Version equality (`pyproject.toml` equals `_version.py`), and a changelog check: a pull request that changes `src/**` must add a line to `CHANGELOG.md` (Keep a Changelog format, edited by hand) unless labelled `no-changelog`.
+- `check_harness_ratchet.py` (in `harness-new`): nothing outside `tools/harness_expected_failures.txt` may fail, a listed test that passes must come off, and the list may not grow relative to the base commit (`--base-sha`; the `harness baseline growth` label becomes `--allow-growth`). The growth check is never skipped silently: an unresolvable base prints a warning annotation, and on pull requests it fails (`--require-base`).
 - `golden-guard`: a pull request that touches `harness/golden/**`, `harness/corpus/**` or `legacy/**` fails unless it carries the `golden regeneration` label (a human step on purpose; section 10).
 - `python3 legacy/docs/check_docs.py` stays green (job `docs`).
 
@@ -161,7 +231,7 @@ changes (path filters: src, deploy/docker, deploy/aws, harness, legacy, docs, uv
  +- schemas ......... regenerate docs/openapi-v1.json and docs/schemas/*.json; git diff --exit-code
  +- sam-lint ........ cfn-lint + sam validate --lint                              (deploy/aws)
  +- docs ............ legacy check_docs.py + link check
- +- supply-chain .... pip-audit and dependency-review when pyproject.toml, uv.lock or the Dockerfile changed
+ +- supply-chain .... pip-audit when pyproject.toml, uv.lock or the Dockerfile changed; dependency-review on pull requests
  +- ci-pass ......... aggregator: the ONLY required status check from this workflow
 ```
 
@@ -217,15 +287,15 @@ The wheel is built once (on the pin) and installed into every leg; no leg builds
 
 **`unit`** (the `determinism` and `crosscheck` steps below are steps of this job and therefore inside the `ci-pass` aggregate) runs the full suite on `ubuntu-24.04` with `-n auto` on **two interpreters, 3.12 (the floor) and the exact 3.14.x pin**, both required. The pin leg carries branch coverage (core gate 90%, adapters gate 85%, measured on Linux and uploaded as an artefact; `TYPE_CHECKING` and `__main__` blocks excluded) and the determinism tests (render A, B, A again in one process and from two threads, parametrised over `classic` and the fake template double; byte-identical per fixture within the one environment, which is the pin); the floor leg skips the determinism byte assertions by marker and instead runs with `-X warn_default_encoding -W error::EncodingWarning`. Both legs run the HTTP-versus-Lambda cross-check suite (`04-aws-lambda.md`, section 9). A reduced **platform** leg runs the platform-sensitive tests only (`tests/cli`, the filesystem store, `_fsutil`, `_userdirs`, packaging) on `macos-15`, `windows-2025` and `ubuntu-24.04-arm`; everything else is pure Python. Tests use `tmp_path` everywhere (no shared cache directory), Hypothesis runs a `ci` profile (`deadline=None`, fixed `max_examples`, `derandomize=True` on pull requests, random on the nightly), and wall-clock budget assertions are not used on shared runners (module-set checks and `-X importtime` thresholds with generous headroom replace them). Cross-environment and cross-version comparisons use `pdf_summary` and the cue sheet, never SHA-256 (zlib and zlib-ng differ between builds); `ci.yml` carries a comment saying so. The floor leg exists to catch what the pin hides: pydantic forward-reference failures (3.14 and later defer annotation evaluation, 3.12 and 3.13 do not), the UTF-8-by-default difference introduced in 3.15 (which the 3.14 pin does not exhibit), and any use of syntax or stdlib API newer than 3.12.
 
-**`layers`** runs `lint-imports` and `tests/packaging`: subprocess tests that import `roboviva`, `roboviva.adapters.cli` and run the `--help` and `--version` code paths and assert the module sets of `05-cli.md` section 8.1, plus a positive test that merely importing `roboviva.api` through its lazy exports does not import `pydantic`.
+**`layers`** runs `lint-imports` and `tests/packaging` (the fast path's own part, without `roboviva.adapters.cli`, is `test_help_path.py`): subprocess tests that import `roboviva`, `roboviva.adapters.cli` and run the `--help` and `--version` code paths and assert the module sets of `05-cli.md` section 8.1, plus a positive test that merely importing `roboviva.api` through its lazy exports does not import `pydantic`.
 
 **Startup Gate 1 (enforcing, deterministic, every OS).** `tests/support/startup_gate.py <console script>` (stdlib only; owned by `05-cli.md`, section 8.1, which holds the canonical allow-list and deny-list and is not copied here) runs inside `cli-install-smoke` on every leg, on both the 3.14 pin legs and the 3.12 floor legs. The module-set assertions are identical on both: it asserts true absence from `sys.modules` (on 3.14 `__lazy_modules__` is inert; on the 3.15 "next" leg a lazily bound but unreified module is absent from `sys.modules` and may appear in `sys.lazy_modules`, which is not a violation; because `__lazy_modules__` can only hide an import and never create one, a help-path regression is always visible on the 3.12 leg, which is therefore the authoritative one). It executes `PYTHONPROFILEIMPORTTIME=1 <console script> --help` and `--version`, parses the imported module names from stderr, and fails if a denied module appears or a module outside the allow-list is imported. The deny-list covers: pydantic and its siblings (`pydantic`, `pydantic_core`, `pydantic_settings`), ReportLab and Pillow, the TLS and HTTP client stack, `importlib.metadata`, the lazy core modules (`roboviva.api`, `contract`, `model`, `problem`, `settings`, `services`, `pipeline`, `sheet`, `renderers`, `templates`, `stores`, `net`, `providers.registry`, `providers.ridewithgps`), the server and cloud stacks (`fastapi`, `starlette`, `uvicorn`, `boto3`, `botocore`) and the other adapters. There is no separate startup job. Gates 2 and 3 are informational: median overhead of `--version` over `python -c pass` (target at most 30 ms, warning above 60 ms, never failing) and the top-10 cumulative `-X importtime` entries for a scripted render. Because pydantic and pydantic-settings are on the generate path, their import cost is reported there, not gated; the numbers are re-measured on the pinned 3.14.x.
 
 ### 3.2 `build`: build once, and the size gate
 
-`build` runs once per commit (`SOURCE_DATE_EPOCH` = commit time) and produces `dist/roboviva-*.whl`, `dist/roboviva-*.tar.gz` and `SHA256SUMS`, building the wheel twice to check byte reproducibility. It runs `twine check dist/*` (metadata and README rendering), inspects the wheel (Liberation Sans and the symbol font present with their licence texts, no `legacy/`, no tests, no `.pyc`), builds the wheel from the sdist in a clean environment, and uploads `dist/` and `SHA256SUMS` as the single artefact every later job consumes (section 4).
+`build` runs once per commit (`SOURCE_DATE_EPOCH` = commit time) and produces `dist/roboviva-*.whl`, `dist/roboviva-*.tar.gz` and `SHA256SUMS`, building the wheel twice to check byte reproducibility. It runs `twine check dist/*` (metadata and README rendering), inspects the wheel (Liberation Sans and the symbol font present with their licence texts, no `legacy/`, no tests, no `.pyc`; `check_licenses.py --wheel` for the fonts, licence files, `THIRD_PARTY_NOTICES` and the licence expression), runs the **wheel-availability step** (`tools/check_wheel_availability.py`, 02 section 8.2: `uv pip compile --only-binary :all:` for every interpreter and platform, failing if a dependency would need a source build), builds the wheel from the sdist in a clean environment, and uploads `dist/` and `SHA256SUMS` as the single artefact every later job consumes (section 4).
 
-**Wheel-size gate** (`tools/check_wheel_size.py`): the roboviva wheel must be at most **4 MB**. The ceiling is a single constant in the script, changed only in a reviewed pull request; there is no baseline file and no ratchet. The wheel holds the code, Liberation Sans (four faces, about 1.6 MB), the symbol font and licence texts, expected at 2.0 to 2.5 MB. The compiled `pydantic-core` and Pillow wheels are separate distributions and are not part of this figure; they count against the Lambda unzipped gate (under 200 MB) and the image size, not the wheel gate.
+**Wheel-size gate** (`tools/check_wheel_size.py`): the roboviva wheel must be at most **4 MB**. The ceiling is a single constant in the script, changed only in a reviewed pull request; there is no baseline file and no ratchet. The wheel holds the code, Liberation Sans (four faces, about 1.6 MB), the symbol font and licence texts; measured at about 1 MB (the faces are stored compressed). The compiled `pydantic-core` and Pillow wheels are separate distributions and are not part of this figure; they count against the Lambda unzipped gate (under 200 MB) and the image size, not the wheel gate.
 
 ### 3.3 `cli-install-smoke`: install smoke-test matrix
 
@@ -376,7 +446,7 @@ Rulesets, "only actions pinned to a full commit SHA", secret scanning and push p
 
 ### 7.4 Licence checks
 
-`tools/check_licenses.py` evaluates every runtime dependency in the lock and every bundled font against an allow-list compatible with AGPL-3.0, and fails on unknown or incompatible licences. Allowed: MIT, BSD-2/3, Apache-2.0, ISC, HPND and MIT-CMU, PSF-2.0, MPL-2.0 (data files only), SIL OFL-1.1 (fonts only). Expected runtime set: `reportlab` (BSD), `pillow` (HPND), `charset-normalizer` (MIT), `pydantic`, `pydantic-core`, `pydantic-settings`, `annotated-types`, `typing-inspection` (MIT), `typing-extensions` (PSF-2.0), `python-dotenv` (BSD-3, installed by pydantic-settings, never imported), `truststore` (MIT), `fastapi` (MIT), `starlette` (BSD), `uvicorn` (BSD), `h11` (MIT), `boto3` and `botocore` (Apache-2.0). Fonts: Liberation Sans 2.x (OFL-1.1) and the three-glyph symbol font (its own licence line, OFL-1.1, derived from Noto Sans Symbols 2). The wheel ships the AGPL text, the font licences and a `THIRD_PARTY_NOTICES` file. `dependency-review-action` complements it on lock changes. Each new dependency's licence is checked before it is added.
+`tools/check_licenses.py` evaluates every runtime dependency in the lock and every bundled font against an allow-list compatible with AGPL-3.0, and fails on unknown or incompatible licences. Allowed: MIT, BSD-2/3, Apache-2.0, ISC, HPND and MIT-CMU, PSF-2.0, MPL-2.0 (data files only), SIL OFL-1.1 (fonts only). Expected runtime set: `reportlab` (BSD), `pillow` (HPND), `charset-normalizer` (MIT), `pydantic`, `pydantic-core`, `pydantic-settings`, `annotated-types`, `typing-inspection` (MIT), `typing-extensions` (PSF-2.0), `python-dotenv` (BSD-3, installed by pydantic-settings, never imported), `truststore` (MIT), `fastapi` (MIT), `starlette` (BSD), `uvicorn` (BSD), `h11` (MIT), `boto3` and `botocore` (Apache-2.0). Fonts: Liberation Sans 2.x (OFL-1.1) and the five-glyph symbol font (OFL-1.1 as a whole file, derived from Noto Sans Symbols 2; three of its outlines are our own and also CC0). A package outside that list that a lock extra pulls in (for example `anyio`) passes when its licence is on the allow-list; the named ones must be present with their expected licence. The check reads installed metadata, so `repo-checks` syncs every extra and passes `--require-installed`. The wheel ships the AGPL text, the font licences and a `THIRD_PARTY_NOTICES` file. `dependency-review-action` complements it on lock changes. Each new dependency's licence is checked before it is added.
 
 ---
 

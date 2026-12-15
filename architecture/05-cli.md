@@ -937,7 +937,7 @@ machine.
 | Font | Faces | Coverage | Licence |
 |---|---|---|---|
 | Liberation Sans 2.1.x | Regular, Bold, Italic, BoldItalic (about 1.6 MB) | Latin, Greek, Cyrillic | SIL OFL-1.1 |
-| `RobovivaSymbols.ttf`, a three-glyph subset of Noto Sans Symbols 2 | — (about 5 KB) | mountain, danger, first aid | SIL OFL-1.1 |
+| `RobovivaSymbols.ttf`, a five-glyph font built from Noto Sans Symbols 2 | — (about 2 KB) | mountain, danger, first aid, double arrow, replacement | SIL OFL-1.1 |
 
 - Characters outside Liberation Sans's coverage (Japanese, Chinese, Korean,
   Arabic, Hebrew, Thai, Indic scripts and so on) print as the replacement

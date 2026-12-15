@@ -88,7 +88,7 @@ Decisions are cited as **Dn** (architecture decisions) and **Hn** (human decisio
 | D17 | mypy `--strict` everywhere, with the pydantic mypy plugin | One type checker | 02, 07 |
 | D18 | TLS verification uses `truststore` (OS trust store), checked by a nightly live canary on three OSes | RWGPS redirects to https; uv-managed Pythons on macOS lack CA roots | 02, 05, 07 |
 | D19 | A process-wide render lock; `preload()`; byte identity promised only within one environment. Cross-environment checks compare `pdf_summary` and the cue sheet. | Thread safety; zlib builds differ | 02, 04, 06 |
-| D20 | `CueSheet.font.name` is the logical `"Helvetica"` (`classic.typography.family`), which the renderer maps to Liberation Sans. Fonts are bundled under `renderers/pdf/assets/fonts/`. Glyphs come from a 3-glyph symbol font. | The harness pins the logical name | 02 |
+| D20 | `CueSheet.font.name` is the logical `"Helvetica"` (`classic.typography.family`), which the renderer maps to Liberation Sans. Fonts are bundled under `renderers/pdf/assets/fonts/`. Glyphs come from a five-glyph symbol font (the three symbols, the arrow `>` prints as, and the replacement character). | The harness pins the logical name | 02 |
 | D21 | import-linter: the core never imports adapters; the CLI never imports the `server`/`aws` extras or other adapters; the help/version path imports no pydantic. The canonical contracts are in 07 §1.1 (see D42). | Brief: the CLI path stays light | 02, 05, 07 |
 | D22 | Every new `.py` file carries the AGPL-3.0-or-later header, checked in CI | Brief: keep the licence and its headers | 07 |
 | D23 | `Route.id: int \| None`. With `None`, the header omits "Route #". A `str` id still raises `TypeError`. | A file source needs no core change | 02 |
