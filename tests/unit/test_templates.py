@@ -39,7 +39,7 @@ def _goldens() -> list[Path]:
 
 def _golden_values(path: Path | None = None) -> dict[str, Any]:
     """The template-owned values of a golden cue sheet, read from its canonical text form."""
-    text = (path or _goldens()[0]).read_text()
+    text = (path or _goldens()[0]).read_text(encoding="utf-8")
     lines = text.splitlines()
 
     def one(pattern: str) -> re.Match[str]:
@@ -359,7 +359,7 @@ class TestClassic:
         assert all(values == everything[0] for values in everything)
 
     def test_italics_units_notes_and_elevation_equal_the_golden_sheets(self) -> None:
-        texts = [path.read_text() for path in _goldens()]
+        texts = [path.read_text(encoding="utf-8") for path in _goldens()]
         headers = [
             line
             for text in texts
@@ -589,7 +589,7 @@ class TestLiteralsLiveInClassicOnly:
         for folder in ("sheet", "renderers"):
             for path in sorted((SRC / folder).rglob("*.py")):
                 name = path.relative_to(SRC).as_posix()
-                offenders += scan_for_style_literals(path.read_text(), name)
+                offenders += scan_for_style_literals(path.read_text(encoding="utf-8"), name)
         assert offenders == []
 
     @pytest.mark.parametrize(

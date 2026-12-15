@@ -23,7 +23,7 @@ def _run(code: str) -> str:
     return subprocess.run(
         [sys.executable, "-I", "-c", code],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
         cwd=ROOT,
     ).stdout

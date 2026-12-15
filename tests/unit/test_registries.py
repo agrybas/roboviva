@@ -34,7 +34,7 @@ class TestHints:
             "import sys, roboviva.providers.hints as h; h.source_help(); print(sorted(sys.modules))"
         )
         out = subprocess.run(
-            [sys.executable, "-c", code], capture_output=True, text=True, check=True
+            [sys.executable, "-c", code], capture_output=True, encoding="utf-8", check=True
         ).stdout
         assert "pydantic" not in out
         assert "roboviva.contract" not in out
