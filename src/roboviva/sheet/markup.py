@@ -27,14 +27,13 @@ collapsing earlier changes which ``*`` the emphasis regexes see), and the escape
 """
 
 import re
-from typing import Annotated, NewType
+from typing import Annotated, Literal, NewType
 
 from pydantic import AfterValidator
 
 from roboviva.model.enums import Instruction
 
 __all__ = [
-    "Escaped",
     "Markup",
     "bold",
     "check_markup",
@@ -49,21 +48,39 @@ __all__ = [
     "render_markup",
 ]
 
-Escaped = NewType("Escaped", str)  # the escape alphabet: only this module reads or writes it
+# The escape alphabet: only this module reads or writes it. A NewType is advisory to mypy, so the
+# rule "Escaped(...) is called in this file only" is enforced by test_sheet_markup.py (an AST scan).
+Escaped = NewType("Escaped", str)
 
 # The ReportLab Paragraph subset the contract allows (harness/tests/cuesheet.py).
-_TAG = re.compile(
-    r'<(?:/?b|/?i|br/|/font|font color="#[0-9A-F]{6}"'
-    r'|glyph name="(?:mountain|danger|first-aid)"/)>'
+_TOKEN = re.compile(
+    r'(?P<open><(?P<o>b|i)>|<font color="#[0-9A-F]{6}">)'
+    r"|(?P<close></(?P<c>b|i|font)>)"
+    r'|<br/>|<glyph name="(?:mountain|danger|first-aid)"/>|&amp;|&lt;|[^<>&]'
 )
 _HEX = re.compile(r"#[0-9A-F]{6}")
 
 
 def check_markup(value: str) -> str:
-    """Return ``value`` if it is inside the markup subset; raise ``ValueError`` otherwise."""
-    rest = _TAG.sub("", value).replace("&amp;", "").replace("&lt;", "")
-    if "<" in rest or ">" in rest or "&" in rest:
-        raise ValueError(f"markup outside the contract subset: {value!r}")
+    """Return ``value`` if it is inside the markup subset; raise ``ValueError`` otherwise.
+
+    The value is tokenised, never rewritten, so no deletion can splice a new entity or tag out of
+    what is left: every character is part of exactly one allowed token, and the ``<b>``, ``<i>``
+    and ``<font>`` elements are properly nested and closed.
+    """
+    stack: list[str] = []
+    position = 0
+    while position < len(value):
+        token = _TOKEN.match(value, position)
+        if token is None:
+            raise ValueError(f"markup outside the contract subset: {value!r}")
+        if token["open"]:
+            stack.append(token["o"] or "font")
+        elif token["close"] and (not stack or stack.pop() != token["c"]):
+            raise ValueError(f"markup outside the contract subset (nesting): {value!r}")
+        position = token.end()
+    if stack:
+        raise ValueError(f"markup outside the contract subset (unclosed): {value!r}")
     return value
 
 
@@ -100,10 +117,11 @@ def escape_user_text(text: str) -> Escaped:
 # Step 2: emphasis (port of latex._format)
 # ---------------------------------------------------------------------------
 # A star right after a backslash is the escaped star that format_emphasis wrote for a star set
-# off by whitespace (``\*``); it can never open an element. Legacy had no such guard, so rider
-# text like ``" ** a*"`` made it emit ``\\emph{...}`` (a LaTeX line break and stray text); here
-# the star simply stays literal.
-_STRONG = re.compile(r"(?<!\\)(\*\*)(?!\s)((\\.|[^\\\*])*?[^\s\\])\1", _ASCII)
+# off by whitespace (``\*``); it can never open an emphasis element. Legacy had no such guard, so
+# rider text like ``" ** a*"`` made it emit ``\\emph{...}`` (a LaTeX line break and stray text);
+# here the star stays literal. Pending human decision: harness/KNOWN_DIVERGENCES.md, "A star after
+# a backslash no longer opens emphasis". The strong pattern needs no guard (``\**`` never occurs).
+_STRONG = re.compile(r"(\*\*)(?!\s)((\\.|[^\\\*])*?[^\s\\])\1", _ASCII)
 _EMPHASIS = re.compile(r"(?<!\\)\*(?!\s)((\\.|[^\\\*])*?[^\s\\*])\*", _ASCII)
 
 
@@ -120,7 +138,7 @@ def format_emphasis(escaped: Escaped) -> Escaped:
 # ---------------------------------------------------------------------------
 # Composition in the escape alphabet (trusted constructs only)
 # ---------------------------------------------------------------------------
-def join(*parts: Escaped, sep: str = " ") -> Escaped:
+def join(*parts: Escaped, sep: Literal["", " "] = " ") -> Escaped:
     """Concatenate escaped pieces with a trusted separator."""
     return Escaped(sep.join(parts))
 
@@ -143,6 +161,11 @@ def colored(escaped: Escaped, color: str) -> Escaped:
 
 
 _NEWLINE = Escaped(r"\newline")
+_BLANK = Escaped("")
+
+
+def _textit(escaped: Escaped) -> Escaped:
+    return Escaped(r"\textit{" + escaped + "}")
 
 
 def _glyph(name: str) -> Escaped:
@@ -301,11 +324,11 @@ def on_markup(description: str, note: str, *, show_notes: bool) -> Markup:
     """
     escaped_note = escape_user_text(note)
     escaped_description = escape_user_text(description)
-    line = ""
+    line = _BLANK
     if note:
         if escaped_description.strip() == "":
             line = escaped_note  # promoted: the note is the description
         elif show_notes:
-            line = r" \newline \textit{" + escaped_note + "}"
-    formatted_description = format_emphasis(escaped_description)
-    return render_markup(Escaped(formatted_description + format_emphasis(Escaped(line))))
+            line = join(_BLANK, _NEWLINE, _textit(escaped_note))  # legacy: " \newline \textit{..}"
+    parts = (format_emphasis(escaped_description), format_emphasis(line))
+    return render_markup(join(*parts, sep=""))

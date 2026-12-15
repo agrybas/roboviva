@@ -151,7 +151,11 @@ def _fields(text: str, what: str) -> list[str]:
 
 
 class Labels(Model):
-    """The wording of a sheet."""
+    """The wording of a sheet.
+
+    Labels are plain text, not markup: the builder escapes them like rider text, so ``&`` and
+    ``<`` print as themselves and ``>`` prints as the arrow.
+    """
 
     column_heads: tuple[str, str, str, str]  # ("Go", "At", "On", "For")
     footer: str  # must contain "{page}" and "{pages}"

@@ -195,6 +195,32 @@ promoted, because slot 0 is the row a promotion replaces.
 test_cue_utils.py::test_adjust_start_and_end[two_start_tags]. Unit tests: tests/unit/test_start_end.py (every small ordering of
 `start`/`end`, compared with a transcription of the legacy loop).
 
+### A star after a backslash no longer opens emphasis
+
+**Status: pending human decision** (not on an accepted list: the bug is in roboviva's own
+`_format`, not in pdflatex). There is no strict xfail: no parity test diverges and no golden can
+contain the case.
+
+**Legacy:** `latex._format` writes `\*` for a star set off by whitespace, then lets the emphasis
+regexes start at that star. Rider text such as `" ** a*"` came out as `\\emph{* a}`: in a supertabular
+cell a row break followed by the stray text `emph{* a}`.
+**Rewrite:** the star stays literal (`** a*`); `(?<!\\)` guards the emphasis pattern in `sheet/markup.py`.
+**Why:** the cue sheet contract cannot express the legacy output (the harness translator raises on
+it), and a faithful port would fail the translation and give the rider an internal error.
+**Affects:** text with a star after a whitespace-delimited `*` or `**`, for example `" ** a*"`.
+**Tests:** none in the parity suite (the legacy output is outside the contract). Unit tests:
+`TestAgainstLegacyFormat` in tests/unit/test_sheet_markup.py (every small input equals a transcription of
+legacy `_format` except where legacy emitted the line break).
+
+### A route without an id prints no route number
+
+**Legacy:** `_makeHeader` formatted the id with `%d`, so an id of `None` raised `TypeError`.
+**Rewrite:** `build_sheet` leaves the route number out of the header (nothing else changes).
+**Why:** the model allows `id=None` (future file sources); "Route #None" or a crash is worse.
+**Affects:** library callers only; every RideWithGPS route has an id.
+**Tests:** none in the parity suite (the corpus has no such case). Unit test
+`test_a_route_without_an_id_has_no_route_number` in tests/unit/test_sheet.py.
+
 <!--
 Template:
 

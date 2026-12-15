@@ -5,6 +5,7 @@
 The expected values of the parity cases are read from the harness goldens, never written here.
 """
 
+import ast
 import itertools
 import json
 import re
@@ -129,7 +130,13 @@ class TestInjectionBoundary:
         assert check_markup('<b><font color="#FFFFFF">x</font></b>&amp;&lt;') == (
             '<b><font color="#FFFFFF">x</font></b>&amp;&lt;'
         )
-        for bad in ("<", ">", "&", "&gt;", "<u>x</u>", '<font color="red">', "<glyph name='x'/>"):
+        for bad in (
+            "<", ">", "&", "&gt;", "<u>x</u>", '<font color="red">', "<glyph name='x'/>",
+            # a deletion-based check would splice these into valid entities
+            "&a<b>mp;", "&&amp;lt;", "&l&amp;t;", "&<i>lt;", "&am<br/>p;x",
+            # unbalanced or crossed elements
+            "</b>x", "<b>x", '<font color="#000000">x', "<b><i>x</b></i>", "<i></b>",
+        ):  # fmt: skip
             with pytest.raises(ValueError, match="outside the contract"):
                 check_markup(bad)
 
@@ -176,6 +183,44 @@ class TestAgainstLegacyFormat:
     def test_an_escaped_star_never_opens_emphasis(self) -> None:
         assert paragraph_markup(" ** a*") == "** a*"
         assert paragraph_markup("x * *y* z") == "x * <i>y</i> z"
+
+
+SRC = Path(__file__).resolve().parents[2] / "src" / "roboviva"
+
+
+class TestEscapedIsNotForgeable:
+    """``Escaped`` is a NewType, so the rule is enforced here: nothing else may mint one."""
+
+    @staticmethod
+    def _calls(name: str) -> dict[str, int]:
+        found: dict[str, int] = {}
+        for path in sorted(SRC.rglob("*.py")):
+            rel = path.relative_to(SRC).as_posix()
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == name
+                ):
+                    found[rel] = found.get(rel, 0) + 1
+        return found
+
+    def test_only_the_markup_module_calls_escaped(self) -> None:
+        assert set(self._calls("Escaped")) == {"sheet/markup.py"}
+
+    def test_escaped_is_not_exported(self) -> None:
+        assert "Escaped" not in markup.__all__
+
+    def test_no_other_module_imports_it(self) -> None:
+        for path in sorted(SRC.rglob("*.py")):
+            if path.name == "markup.py" and path.parent.name == "sheet":
+                continue
+            assert "Escaped" not in path.read_text(encoding="utf-8"), path
+
+    def test_the_two_steps_run_inside_the_sheet_package_only(self) -> None:
+        for name in ("format_emphasis", "render_markup"):
+            outside = {rel for rel in self._calls(name) if not rel.startswith("sheet/")}
+            assert outside == set(), (name, outside)
 
 
 class TestEscape:

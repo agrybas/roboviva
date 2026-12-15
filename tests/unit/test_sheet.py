@@ -183,6 +183,13 @@ class TestModel:
         "bad",
         [
             "<script>",
+            "&a<b>mp;",
+            "&&amp;lt;",
+            "&l&amp;t;",
+            "&<i>lt;",
+            "&am<br/>p;x",
+            "</b>",
+            '<font color="#000000">x',
             "a & b",
             "a < b",
             "a > b",

@@ -47,6 +47,8 @@ def _header(route: Route, template: Template) -> HeaderSpec:
     if route.elevation_gain_ft and template.density.show_elevation:
         stats += f" / {int(route.elevation_gain_ft)} {labels.climb_unit}"
     is_italic = typography.header_italic
+    # route_number is formatted before escaping: safe only because Labels allows nothing but {id}
+    # (templates/base.py) and the id is an int. Relax that validator and review this call with it.
     number = (
         []
         if route.id is None

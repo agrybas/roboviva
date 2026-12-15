@@ -127,7 +127,7 @@
     },
     "Labels": {
       "additionalProperties": false,
-      "description": "The wording of a sheet.",
+      "description": "The wording of a sheet.\n\nLabels are plain text, not markup: the builder escapes them like rider text, so ``&`` and\n``<`` print as themselves and ``>`` prints as the arrow.",
       "properties": {
         "climb_unit": {
           "title": "Climb Unit",
