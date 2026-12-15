@@ -32,6 +32,7 @@ try:
     from roboviva.pipeline.start_end import apply_start_end_tags
     from roboviva.providers.base import Fetched
     from roboviva.providers.ridewithgps import rules
+    from roboviva.renderers.pdf import PdfRenderer
     from roboviva.services import Services
     from roboviva.settings import Settings
     from roboviva.sheet import markup
@@ -246,6 +247,16 @@ class Ops:
     def cue_sheet(self, route: dict[str, Any]) -> dict[str, Any]:
         """The whole ``classic`` cue sheet of a route (the default template)."""
         return build_sheet(Route.model_validate(route)).model_dump(mode="json")
+
+    def render_pdf(self, route: dict[str, Any], save_to: str | None = None) -> dict[str, Any]:
+        """Render a route with the real PDF renderer (``classic``) and summarise the bytes."""
+        from sut import pdf_summary  # the shared summariser (pypdf), same as the oracle's
+
+        data = PdfRenderer().render(build_sheet(Route.model_validate(route)))
+        if save_to is not None:
+            Path(save_to).write_bytes(data)
+        summary: dict[str, Any] = pdf_summary(data)
+        return summary
 
     def close(self) -> None:
         """Release anything the operations hold (nothing yet)."""

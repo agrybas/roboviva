@@ -62,6 +62,15 @@ def _header(route: Route, template: Template) -> HeaderSpec:
     return HeaderSpec(left=left, right=render_markup(join(*number)), size=typography.header_size)
 
 
+def _title(route: Route, template: Template) -> str:
+    """The plain document title: the route name, else its number, else nothing (never markup)."""
+    if route.name:
+        return route.name
+    if route.id is None:
+        return ""
+    return template.labels.route_number.format(id=route.id)
+
+
 def build_sheet(route: Route, template: Template = CLASSIC) -> CueSheet:
     """The cue sheet of ``route`` as styled by ``template`` (``classic`` by default)."""
     typography, layout, labels = template.typography, template.layout, template.labels
@@ -93,4 +102,5 @@ def build_sheet(route: Route, template: Template = CLASSIC) -> CueSheet:
             rows=tuple(build_row(entry, template) for entry in route.entries),
         ),
         template=template,
+        title=_title(route, template),
     )

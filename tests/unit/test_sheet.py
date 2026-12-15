@@ -161,12 +161,20 @@ class TestModel:
         assert "template" not in json.loads(sheet.model_dump_json())
         assert sheet.template == FakeTemplate()
 
-    def test_round_trips_with_its_template(self) -> None:
+    def test_round_trips_with_its_template_and_title(self) -> None:
         sheet = build_sheet(sample_route(), FakeTemplate())
-        again = CueSheet.model_validate(sheet.model_dump() | {"template": sheet.template})
-        assert again == sheet
-        wire = CueSheet.model_validate(_dump(sheet) | {"template": sheet.template.model_dump()})
-        assert wire == sheet
+        attached = {"template": sheet.template, "title": sheet.title}
+        assert CueSheet.model_validate(sheet.model_dump() | attached) == sheet
+        wire = _dump(sheet) | {"template": sheet.template.model_dump(), "title": sheet.title}
+        assert CueSheet.model_validate(wire) == sheet
+
+    def test_the_title_is_plain_and_not_in_any_dump(self) -> None:
+        named = build_sheet(sample_route(name="A & <b>B</b>"))
+        assert named.title == "A & <b>B</b>"  # text, not markup: ReportLab sets it as is
+        assert "title" not in _dump(named)
+        numbered = build_sheet(sample_route(42, name=None))
+        assert numbered.title == "Route #42"
+        assert build_sheet(sample_route(None, name=None)).title == ""
 
     def test_for_is_the_serialisation_alias_and_the_attribute_name_works(self) -> None:
         row = CueRow(background=None, go="", at="1.0", on="", for_="2.0")

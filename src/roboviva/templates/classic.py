@@ -8,7 +8,11 @@ which derive from the legacy LaTeX preamble (``legacy/roboviva/latex.py``): ``le
 0.20in side margins, 0.7in top and 0.25in bottom margin, 11 pt helvet, ``\\small`` header and
 ``\\footnotesize`` footer, ``p{0.30in}`` and ``p{2.25in}`` columns, a 0.4 pt rule, ``\\twocolumn``
 (10 pt ``\\columnsep``) and the gray 0.8 / yellow row colours. ``row_padding`` and
-``symbol_scale`` are not pinned by a golden; they are the 02 section 11.4 values.
+``symbol_scale`` are not pinned by a golden; they are the 02 section 11.4 values. M8 calibrated
+``row_padding`` against the legacy page counts (``harness/golden/pdf``): every padding from 0 to 5.0
+gives the legacy count for each route legacy rendered (``multipage`` 2 pages), 5.25 and up does not,
+so 4.0 stays, well inside the range. A column ``width`` is the width of the text, like LaTeX
+``p{...}``; the table cell adds ``row_padding`` on both sides. One padding serves both directions.
 
 Any edit that changes a value here alters the cue sheet or the PDF and is a behaviour change: bump
 ``version`` with it, because the version is part of the cache fingerprint.

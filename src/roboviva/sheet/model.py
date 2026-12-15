@@ -120,3 +120,5 @@ class CueSheet(Model):
     footer: FooterSpec
     table: TableSpec
     template: Template = Field(exclude=True)  # presentation parameters (02 11.5); not in the dump
+    # The plain route name (or number) for the document title: text, never markup; not in the dump
+    title: str = Field(default="", exclude=True)

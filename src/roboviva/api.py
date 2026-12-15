@@ -6,8 +6,9 @@
 ``InternalError`` with its ``__cause__`` kept. ``KeyboardInterrupt`` and ``SystemExit`` are not
 ``Exception`` and propagate unchanged.
 
-TODO(M8): ``preload`` also imports ReportLab and registers the fonts, and the
-``__lazy_modules__`` declaration for the sheet builder and pipeline lands with the renderer.
+``__lazy_modules__`` (PEP 810, 02 section 8.4) lets Python 3.15 defer the sheet builder and the
+pipeline until a cache miss needs them. On 3.12 to 3.14 the list is inert and the imports below
+behave as written. ``preload`` imports everything eagerly on every version.
 """
 
 import importlib
@@ -46,6 +47,10 @@ from roboviva.stores.keys import artifact_key
 from roboviva.templates.base import Template
 
 __all__ = ["fetch_route", "generate", "preload", "resolve_source"]
+
+# Inert before Python 3.15. Each name must also be imported by a plain statement below
+# (tools/check_lazy_modules.py). Nothing a cache hit needs is listed.
+__lazy_modules__ = ["roboviva.pipeline.finalize", "roboviva.sheet.builder"]
 
 log = logging.getLogger("roboviva")
 
@@ -92,9 +97,10 @@ def fetch_route(
 
 
 def preload() -> None:
-    """Import the generate path eagerly (Lambda init, service startup); the CLI never calls it.
+    """Import the generate path eagerly and register the fonts (Lambda init, service startup).
 
-    TODO(M8): also import ReportLab and Pillow and register the fonts.
+    Eager on every Python version, whatever ``__lazy_modules__`` says: the point is predictable
+    latency for the first request (02 section 8.1). The CLI never calls it.
     """
     for name in (
         "roboviva.contract",
@@ -102,8 +108,10 @@ def preload() -> None:
         "roboviva.pipeline.finalize",
         "roboviva.sheet.builder",
         "roboviva.templates.base",
+        "PIL.Image",
     ):
         importlib.import_module(name)
+    importlib.import_module("roboviva.renderers.pdf.engine").prepare()  # ReportLab and the fonts
 
 
 def generate(request: Request, services: Services | None = None) -> Result:

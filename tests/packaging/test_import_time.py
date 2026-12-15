@@ -96,3 +96,77 @@ def test_an_unknown_export_is_an_attribute_error() -> None:
         "try:\n roboviva.nope\nexcept AttributeError: pass\nelse: raise SystemExit(1)"
     )
     subprocess.run([sys.executable, "-I", "-c", code], check=True)
+
+
+def test_obtaining_the_pdf_renderer_does_not_import_reportlab() -> None:
+    modules = _modules_after(
+        "from roboviva.renderers.registry import RendererRegistry;"
+        "r = RendererRegistry.default().get('pdf'); assert r.name == 'pdf'"
+    )
+    assert "roboviva.renderers.pdf" in modules
+    assert _loaded(modules, ("reportlab", "PIL")) == []
+
+
+def test_the_first_render_imports_reportlab_and_registers_the_fonts() -> None:
+    modules = _modules_after(
+        "import sys;"
+        "from roboviva.renderers.pdf import PdfRenderer;"
+        "from roboviva.sheet.builder import build_sheet;"
+        "from roboviva.model import Route;"
+        "PdfRenderer().render(build_sheet(Route(entries=(), length_mi=0.0, id=1, name=None,"
+        " elevation_gain_ft=None)));"
+        "from reportlab.pdfbase import pdfmetrics;"
+        "assert 'RobovivaSymbols' in pdfmetrics.getRegisteredFontNames()"
+    )
+    assert "reportlab" in modules
+
+
+def test_preload_imports_reportlab_pillow_and_registers_the_fonts() -> None:
+    modules = _modules_after(
+        "import roboviva.api; roboviva.api.preload();"
+        "from reportlab.pdfbase import pdfmetrics;"
+        "names = pdfmetrics.getRegisteredFontNames();"
+        "assert 'LiberationSans-Bold' in names and 'RobovivaSymbols' in names"
+    )
+    assert "reportlab.pdfgen.canvas" in modules
+    assert "PIL.Image" in modules
+    assert "roboviva.sheet.builder" in modules
+    assert "roboviva.pipeline.finalize" in modules
+
+
+def test_a_cache_hit_loads_no_reportlab() -> None:
+    """An UNCHANGED generate neither imports ReportLab nor Pillow (02 section 8.4, every leg)."""
+    code = """
+import sys
+sys.path.insert(0, 'tests/support')
+from roboviva import __version__
+from roboviva.api import generate
+from roboviva.contract import Outcome, Request
+from roboviva.ports import CacheEntry
+from roboviva.providers.registry import ProviderRegistry
+from roboviva.renderers.registry import RendererRegistry
+from roboviva.services import Services
+from roboviva.settings import Settings
+from roboviva.stores.memory import InMemoryBlobStore, InMemoryCache
+from roboviva.templates.registry import TemplateRegistry
+from roboviva_testing.fakes import FakeProvider
+from roboviva_testing.scripted_http import ScriptedHttpClient
+
+providers = ProviderRegistry.default()
+providers.register(FakeProvider())
+cache, blobs = InMemoryCache(), InMemoryBlobStore()
+svc = Services(
+    settings=Settings.from_env({}), http=ScriptedHttpClient([]), providers=providers,
+    renderers=RendererRegistry.default(), templates=TemplateRegistry.default(),
+    cache=cache, blobs=blobs,
+)
+cache.put('fake/1.pdf', CacheEntry(validator='v1', stored_at=0,
+          fingerprint=f'{__version__}:pdf:1:classic:1'))
+blobs.put('fake/1.pdf', b'%PDF stored', content_type='application/pdf')
+result = generate(Request(source='fake:1'), svc)
+assert result.outcome is Outcome.UNCHANGED, result.outcome
+assert result.data == b'%PDF stored'
+assert 'roboviva.renderers.pdf' in sys.modules
+"""
+    modules = _modules_after(f"exec({code!r})")
+    assert _loaded(modules, ("reportlab", "PIL")) == []

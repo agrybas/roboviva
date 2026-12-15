@@ -221,6 +221,44 @@ legacy `_format` except where legacy emitted the line break).
 **Tests:** none in the parity suite (the corpus has no such case). Unit test
 `test_a_route_without_an_id_has_no_route_number` in tests/unit/test_sheet.py.
 
+### A caret (and other LaTeX-special characters) no longer aborts the render
+
+**Legacy:** one `^` in any cue destroyed the whole sheet (no PDF; "Guru Meditation: 0xFF"); `~` was consumed as a
+non-breaking space.
+**Rewrite:** user text is escaped for Paragraph markup before ReportLab sees it, so `^` and `~` print as themselves.
+**Why:** completes the escape set by construction; ReportLab has no such specials ("Almost certainly fix", and the `~` row of
+"LaTeX behaviour that ReportLab will not reproduce").
+**Affects:** public route 5334050 now renders.
+**Tests (strict xfail):** test_pdf_render.py::test_caret_in_a_description_produces_no_pdf_at_all,
+test_pdf_render.py::test_pdf_matches_golden[caret_in_description],
+test_pdf_render.py::test_tilde_renders_but_is_silently_wrong,
+test_approval_routes.py::test_a_real_public_route_cannot_be_rendered_at_all,
+test_approval_routes.py::test_approval_route_end_to_end[calculus-block]. (`test_pdf_matches_golden[tilde_in_description]`
+passes, so it is not mapped.) Unit tests: tests/unit/test_pdf_render.py.
+
+### Non-Latin route text renders
+
+**Legacy:** Greek and CJK text made pdflatex fail; no PDF was produced.
+**Rewrite:** a PDF is always produced. The bundled Liberation Sans covers Latin, Greek and Cyrillic, so those routes render fully.
+Characters outside that coverage (CJK, Hangul, Thai and others) are drawn as the replacement character U+FFFD instead of
+failing the sheet (H6: Liberation Sans only; a future template may bundle more fonts).
+**Why:** a limitation of the 8-bit LaTeX font stack, fixed by any Unicode TTF for the scripts Liberation covers ("Almost
+certainly fix"); the rest degrades instead of aborting.
+**Not CJK support (H6):** the Japanese approval route renders only because uncovered characters are replaced; it is kept under
+this entry as a rendering-does-not-fail case, not as evidence of Japanese coverage.
+**Affects:** riders with Greek or Cyrillic route text, whose sheets now render; riders with Japanese or other uncovered scripts get
+a sheet whose uncovered words show as replacement characters rather than no sheet (the cue sheet itself keeps the real text).
+3 of the 11 approval routes were unrenderable in legacy.
+**Tests (strict xfail):** test_pdf_render.py::test_non_latin_text_cannot_be_rendered[unicode_cjk-\u30bf],
+test_pdf_render.py::test_non_latin_text_cannot_be_rendered[unicode_greek_name-\u03a6],
+test_approval_routes.py::test_non_latin_routes_cannot_be_rendered[greek-name],
+test_approval_routes.py::test_non_latin_routes_cannot_be_rendered[japanese-name-and-body],
+test_approval_routes.py::test_eight_of_eleven_real_routes_render,
+test_pdf_render.py::test_pdf_matches_golden[unicode_greek_name], test_pdf_render.py::test_pdf_matches_golden[unicode_cjk],
+test_approval_routes.py::test_approval_route_end_to_end[greek-name],
+test_approval_routes.py::test_approval_route_end_to_end[japanese-name-and-body] (each fails because legacy recorded
+`rendered: false`).
+
 <!--
 Template:
 

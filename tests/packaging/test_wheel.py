@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Roboviva contributors
+"""The built wheel: the fonts and licences ship, no other font does, and it is small."""
+
+import importlib.util
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+FONTS = "roboviva/renderers/pdf/assets/fonts/"
+
+
+@pytest.fixture(scope="module")
+def wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("uv is not installed")
+    out = tmp_path_factory.mktemp("wheel")
+    subprocess.run(
+        [uv, "build", "--wheel", "--out-dir", str(out)],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+    )
+    (built,) = out.glob("roboviva-*.whl")
+    return built
+
+
+def test_fonts_and_licences_are_in_the_wheel_and_no_other_font(wheel: Path) -> None:
+    names = zipfile.ZipFile(wheel).namelist()
+    fonts = sorted(n.removeprefix(FONTS) for n in names if n.lower().endswith((".ttf", ".otf")))
+    assert fonts == [
+        "LiberationSans-Bold.ttf",
+        "LiberationSans-BoldItalic.ttf",
+        "LiberationSans-Italic.ttf",
+        "LiberationSans-Regular.ttf",
+        "RobovivaSymbols.ttf",
+    ]
+    for licence in ("LiberationSans-OFL.txt", "NotoSansSymbols2-OFL.txt"):
+        assert f"{FONTS}licenses/{licence}" in names
+        shipped = f"dist-info/licenses/src/{FONTS}licenses/{licence}"
+        assert any(n.endswith(shipped) for n in names)  # also in the metadata's licence files
+
+
+def test_the_wheel_is_under_the_fixed_ceiling(wheel: Path) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "check_wheel_size", ROOT / "tools/check_wheel_size.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    assert tool.check(wheel) is None
+    assert wheel.stat().st_size < tool.MAX_WHEEL_BYTES // 2  # about 1 MB measured

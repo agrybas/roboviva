@@ -382,7 +382,8 @@ class TestClassic:
 
     def test_unpinned_parameters(self) -> None:
         # In no golden. column_gap is LaTeX's default \columnsep (the legacy preamble sets none);
-        # row_padding and symbol_scale are the 02 section 11.4 values (see the M8 carry-forward).
+        # row_padding (calibrated against the legacy page counts in M8, see classic.py and
+        # test_pdf_render.py) and symbol_scale are the 02 section 11.4 values.
         assert CLASSIC.layout.column_gap == 10
         assert CLASSIC.density.row_padding == 4.0
         assert CLASSIC.typography.symbol_scale == 1.25

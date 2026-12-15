@@ -14,6 +14,11 @@ CSV_REMOVED = "KNOWN_DIVERGENCES.md#legacy-only-api-removed"
 TWO_STARTS = "KNOWN_DIVERGENCES.md#two-start-tags-no-longer-delete-a-cue"
 START_ON_LAST = "KNOWN_DIVERGENCES.md#a-start-tag-on-the-last-cue-is-ignored-instead-of-raising"
 
+CARET = (
+    "KNOWN_DIVERGENCES.md#a-caret-and-other-latex-special-characters-no-longer-aborts-the-render"
+)
+NON_LATIN = "KNOWN_DIVERGENCES.md#non-latin-route-text-renders"
+
 DIVERGENCES: dict[str, str] = {
     # Model (M1)
     "test_cue_model.py::test_route_repr[string_id]": STRING_ROUTE_ID,
@@ -36,5 +41,20 @@ DIVERGENCES: dict[str, str] = {
     "test_cue_utils.py::test_adjust_start_and_end[start_at_last_index]": START_ON_LAST,
     "test_cue_utils.py::test_two_start_tags_silently_drop_an_entry": TWO_STARTS,
     "test_cue_utils.py::test_adjust_start_and_end[two_start_tags]": TWO_STARTS,
+    # PDF renderer (M8): LaTeX behaviour ReportLab does not reproduce, from the accepted lists
+    "test_pdf_render.py::test_caret_in_a_description_produces_no_pdf_at_all": CARET,
+    "test_pdf_render.py::test_pdf_matches_golden[caret_in_description]": CARET,
+    "test_pdf_render.py::test_tilde_renders_but_is_silently_wrong": CARET,
+    "test_approval_routes.py::test_a_real_public_route_cannot_be_rendered_at_all": CARET,
+    "test_approval_routes.py::test_approval_route_end_to_end[calculus-block]": CARET,
+    "test_pdf_render.py::test_non_latin_text_cannot_be_rendered[unicode_cjk-\\u30bf]": NON_LATIN,
+    "test_pdf_render.py::test_non_latin_text_cannot_be_rendered[unicode_greek_name-\\u03a6]": NON_LATIN,  # noqa: E501
+    "test_pdf_render.py::test_pdf_matches_golden[unicode_greek_name]": NON_LATIN,
+    "test_pdf_render.py::test_pdf_matches_golden[unicode_cjk]": NON_LATIN,
+    "test_approval_routes.py::test_non_latin_routes_cannot_be_rendered[greek-name]": NON_LATIN,
+    "test_approval_routes.py::test_non_latin_routes_cannot_be_rendered[japanese-name-and-body]": NON_LATIN,  # noqa: E501
+    "test_approval_routes.py::test_eight_of_eleven_real_routes_render": NON_LATIN,
+    "test_approval_routes.py::test_approval_route_end_to_end[greek-name]": NON_LATIN,
+    "test_approval_routes.py::test_approval_route_end_to_end[japanese-name-and-body]": NON_LATIN,  # noqa: E501
     # "<file>::<test>[<param id>]": "KNOWN_DIVERGENCES.md#<anchor>",
 }

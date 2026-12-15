@@ -268,7 +268,9 @@ class TemplateContract(ABC):
         for template in self.templates():
             for route in (sample_route(), sample_route(name=None)):  # named and unnamed
                 sheet = build_sheet(route, template)
-                assert CueSheet.model_validate(sheet.model_dump() | {"template": template}) == sheet
+                # the template and the plain title are excluded from the dump (02 5.3, 11.5)
+                attached = {"template": template, "title": sheet.title}
+                assert CueSheet.model_validate(sheet.model_dump() | attached) == sheet
 
     def test_medium_names_a_registered_renderer(self) -> None:
         registry = self.renderers()
