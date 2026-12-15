@@ -11,6 +11,10 @@ pipeline until a cache miss needs them. On 3.12 to 3.14 the list is inert and th
 behave as written. ``preload`` imports everything eagerly on every version.
 """
 
+# Inert before Python 3.15. Each name must also be imported by a plain statement further down
+# (tools/check_lazy_modules.py). Nothing a cache hit needs is listed.
+__lazy_modules__ = ["roboviva.pipeline.finalize", "roboviva.sheet.builder"]
+
 import importlib
 import logging
 import time
@@ -47,10 +51,6 @@ from roboviva.stores.keys import artifact_key
 from roboviva.templates.base import Template
 
 __all__ = ["fetch_route", "generate", "preload", "resolve_source"]
-
-# Inert before Python 3.15. Each name must also be imported by a plain statement below
-# (tools/check_lazy_modules.py). Nothing a cache hit needs is listed.
-__lazy_modules__ = ["roboviva.pipeline.finalize", "roboviva.sheet.builder"]
 
 log = logging.getLogger("roboviva")
 

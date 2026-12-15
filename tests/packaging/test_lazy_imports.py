@@ -64,3 +64,46 @@ def test_on_3_15_a_name_reifies_on_first_use() -> None:
         "print(build_sheet.__name__, 'roboviva.sheet.builder' in sys.modules)"
     )
     assert out.split() == ["build_sheet", "True"]
+
+
+@NEXT
+def test_on_3_15_a_cache_hit_loads_no_sheet_code_and_a_miss_does() -> None:
+    out = _run(
+        """
+import sys
+sys.path.insert(0, 'tests/support')
+from roboviva import __version__
+from roboviva.api import generate
+from roboviva.contract import Outcome, Request
+from roboviva.ports import CacheEntry
+from roboviva.providers.registry import ProviderRegistry
+from roboviva.renderers.registry import RendererRegistry
+from roboviva.services import Services
+from roboviva.settings import Settings
+from roboviva.stores.memory import InMemoryBlobStore, InMemoryCache
+from roboviva.templates.registry import TemplateRegistry
+from roboviva_testing.fakes import FakeProvider
+from roboviva_testing.scripted_http import ScriptedHttpClient
+
+providers = ProviderRegistry.default()
+providers.register(FakeProvider())
+cache, blobs = InMemoryCache(), InMemoryBlobStore()
+svc = Services(
+    settings=Settings.from_env({}), http=ScriptedHttpClient([]), providers=providers,
+    renderers=RendererRegistry.default(), templates=TemplateRegistry.default(),
+    cache=cache, blobs=blobs,
+)
+cache.put('fake/1.pdf', CacheEntry(validator='v1', stored_at=0,
+          fingerprint=f'{__version__}:pdf:1:classic:1'))
+blobs.put('fake/1.pdf', b'%PDF stored', content_type='application/pdf')
+assert generate(Request(source='fake:1'), svc).outcome is Outcome.UNCHANGED
+hit = [m in sys.modules for m in ('roboviva.sheet.builder', 'roboviva.pipeline.finalize',
+                                  'reportlab', 'PIL')]
+cache.put('fake/1.pdf', CacheEntry(validator='old', stored_at=0, fingerprint='stale'))
+assert generate(Request(source='fake:1'), svc).outcome is Outcome.RENDERED
+miss = [m in sys.modules for m in ('roboviva.sheet.builder', 'roboviva.pipeline.finalize',
+                                   'reportlab')]
+print(hit, miss)
+"""
+    )
+    assert out.strip() == "[False, False, False, False] [True, True, True]"
