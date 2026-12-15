@@ -352,16 +352,17 @@ jobs:
         # hand-edited.  The M0 baseline is every test failing with NotImplementedError; each
         # milestone regenerates the list smaller.  Only strict xfails from divergences.py remain at M10.
         # The list may grow relative to the base branch only with the 'harness baseline growth' label
-        # (new parity tests were added).
+        # (new parity tests were added).  The growth check is never skipped silently: the tool prints
+        # a warning annotation when it cannot run, and on pull requests an unresolvable base fails.
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          EVENT: ${{ github.event_name }}
         run: |
-          args=()
-          if ! echo "$LABELS" | jq -e 'index("harness baseline growth")' > /dev/null \
-             && git cat-file -e "$BASE_SHA:tools/harness_expected_failures.txt" 2> /dev/null; then
-            git show "$BASE_SHA:tools/harness_expected_failures.txt" > "$RUNNER_TEMP/base-list.txt"
-            args=(--base "$RUNNER_TEMP/base-list.txt")
+          args=(--base-sha "${BASE_SHA:-}")
+          if [ "$EVENT" = pull_request ]; then args+=(--require-base); fi
+          if echo "$LABELS" | jq -e 'index("harness baseline growth")' > /dev/null; then
+            args=(--allow-growth "the 'harness baseline growth' label is set")
           fi
           uv run python tools/check_harness_ratchet.py "${args[@]}" .harness-junit.xml
 
