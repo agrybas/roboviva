@@ -188,6 +188,30 @@ class TestAgainstLegacyFormat:
 SRC = Path(__file__).resolve().parents[2] / "src" / "roboviva"
 
 
+def _call_names(source: str) -> list[str]:
+    """Return the name of every call in ``source``, for ``f(x)`` and ``m.f(x)`` alike."""
+    names: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name):
+                names.append(func.id)
+            elif isinstance(func, ast.Attribute):
+                names.append(func.attr)
+    return names
+
+
+def _escape_hatches(source: str) -> list[str]:
+    """Return the ways typing can be bypassed in ``source``: ``cast``, ``Any``, ``type: ignore``."""
+    found = [name for name in _call_names(source) if name == "cast"]
+    for node in ast.walk(ast.parse(source)):
+        named = node.id if isinstance(node, ast.Name) else getattr(node, "attr", None)
+        if named == "Any":
+            found.append("Any")
+    found += ["type: ignore"] * source.count("# type: ignore")
+    return found
+
+
 class TestEscapedIsNotForgeable:
     """``Escaped`` is a NewType, so the rule is enforced here: nothing else may mint one."""
 
@@ -196,17 +220,37 @@ class TestEscapedIsNotForgeable:
         found: dict[str, int] = {}
         for path in sorted(SRC.rglob("*.py")):
             rel = path.relative_to(SRC).as_posix()
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Name)
-                    and node.func.id == name
-                ):
-                    found[rel] = found.get(rel, 0) + 1
+            count = _call_names(path.read_text(encoding="utf-8")).count(name)
+            if count:
+                found[rel] = count
         return found
 
     def test_only_the_markup_module_calls_escaped(self) -> None:
         assert set(self._calls("Escaped")) == {"sheet/markup.py"}
+
+    def test_the_scan_sees_attribute_calls_and_casts(self) -> None:
+        # The forgeries a plain `Name` match misses: `markup.Escaped(x)` and a cast through Any.
+        assert _call_names("import m\nm.Escaped(x)") == ["Escaped"]
+        assert _call_names("import m\nm.render_markup(typing.cast(typing.Any, x))") == [
+            "render_markup",
+            "cast",
+        ]
+        assert _escape_hatches("render_markup(cast(Any, x))") == ["cast", "Any"]
+        assert _escape_hatches("import typing\nx = typing.cast(typing.Any, y)") == ["cast", "Any"]
+        assert _escape_hatches("x = y  # type: ignore[assignment]") == ["type: ignore"]
+        assert _escape_hatches("render_markup(escape_user_text(x))") == []
+
+    def test_no_sheet_module_but_markup_has_a_typing_escape_hatch(self) -> None:
+        # `Escaped` is only a type: a `cast(Any, ...)` or an ignore comment would mint one for free,
+        # so the builder and the rows (which compose markup) may not use any of them.
+        offenders = {
+            rel: hatches
+            for path in sorted((SRC / "sheet").glob("*.py"))
+            if path.name != "markup.py"
+            and (hatches := _escape_hatches(path.read_text(encoding="utf-8")))
+            for rel in [path.name]
+        }
+        assert offenders == {}
 
     def test_escaped_is_not_exported(self) -> None:
         assert "Escaped" not in markup.__all__
