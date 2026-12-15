@@ -27,11 +27,27 @@ def _create_temp(folder: Path, name: str) -> tuple[int, str]:
             continue
 
 
+def fsync_dir(folder: str | os.PathLike[str]) -> None:
+    """Make a rename or unlink in ``folder`` durable (POSIX; a no-op on Windows).
+
+    Best effort: a filesystem that cannot fsync a directory is not an error.
+    """
+    if os.name == "nt":
+        return
+    with contextlib.suppress(OSError):
+        fd = os.open(folder, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
 def atomic_write(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> None:
     """Write ``data`` to ``path`` so a reader sees the old file or the new one, never a torn one.
 
     The data goes to a hidden temp file in the target's folder (same filesystem), is flushed and
-    fsynced, gets its final mode, and is moved over the target with ``os.replace``. The temp
+    fsynced, gets its final mode, and is moved over the target with ``os.replace``; the folder is
+    then fsynced (POSIX) so the rename is durable. The temp
     file is removed on any ``BaseException``, including ``KeyboardInterrupt``, so a failed or
     interrupted write leaves a previous file untouched.
 
@@ -69,6 +85,7 @@ def atomic_write(path: str | os.PathLike[str], data: bytes, *, mode: int | None 
         if final_mode is not None:
             os.chmod(tmp_name, final_mode)
         os.replace(tmp_name, target)
+        fsync_dir(target.parent)  # the rename itself must survive a power cut
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp_name)

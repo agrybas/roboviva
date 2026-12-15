@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from roboviva_testing.contracts import CacheContract
 
-from roboviva.ports import Cache
+from roboviva.ports import META_FINGERPRINT, META_STORED_AT, META_VALIDATOR, Cache, CacheEntry
 from roboviva.stores.filesystem import FileSystemBlobStore, FileSystemCache
 from roboviva.stores.memory import InMemoryCache
 
@@ -17,8 +17,6 @@ class TestInMemoryCache(CacheContract):
         return InMemoryCache()
 
     def test_entries_lists_every_pair(self) -> None:
-        from roboviva.ports import CacheEntry
-
         cache = InMemoryCache()
         entry = CacheEntry(validator="v", stored_at=1.0, fingerprint="f")
         cache.put("a/1.pdf", entry)
@@ -34,5 +32,10 @@ class TestFileSystemCache(CacheContract):
     def make_cache(self) -> Cache:
         return FileSystemCache(self.root)
 
-    def seed(self, key: str) -> None:
-        FileSystemBlobStore(self.root).put(key, b"x", content_type="application/pdf")
+    def seed(self, key: str, entry: CacheEntry) -> None:
+        meta = {
+            META_VALIDATOR: entry.validator,
+            META_FINGERPRINT: entry.fingerprint,
+            META_STORED_AT: str(entry.stored_at),
+        }
+        FileSystemBlobStore(self.root).put(key, b"x", content_type="application/pdf", metadata=meta)

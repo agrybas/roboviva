@@ -63,33 +63,37 @@ class CacheContract(ABC):
     def make_cache(self) -> Cache:
         """A fresh, empty cache."""
 
-    def seed(self, key: str) -> None:
-        """Make ``key`` committable in the cache made next (a filesystem cache needs a blob).
+    def seed(self, key: str, entry: CacheEntry) -> None:
+        """Make ``Cache.put(key, entry)`` observable (the blob side of a store that needs one).
 
-        Called after ``make_cache`` in every test that stores an entry. The default does nothing.
+        Called before every ``put`` in the contract. A filesystem cache needs the blob to exist;
+        an S3 cache reads the entry from the object's ``META_*`` metadata and its ``put`` is a
+        no-op, so the hook writes the object with ``entry``'s validator, fingerprint and
+        ``stored_at`` under those names. The default does nothing (a cache that stores entries).
         """
-        del key
+        del key, entry
 
     def test_miss_is_none(self) -> None:
         assert self.make_cache().get("fake/1.pdf") is None
 
     def test_put_then_get_round_trips(self) -> None:
         cache = self.make_cache()
-        self.seed("fake/1.pdf")
+        self.seed("fake/1.pdf", _ENTRY)
         cache.put("fake/1.pdf", _ENTRY)
         assert cache.get("fake/1.pdf") == _ENTRY
 
     def test_put_overwrites(self) -> None:
         cache = self.make_cache()
-        self.seed("fake/1.pdf")
+        self.seed("fake/1.pdf", _ENTRY)
         cache.put("fake/1.pdf", _ENTRY)
         newer = _ENTRY.model_copy(update={"validator": "v2"})
+        self.seed("fake/1.pdf", newer)
         cache.put("fake/1.pdf", newer)
         assert cache.get("fake/1.pdf") == newer
 
     def test_delete_reports_whether_something_was_deleted(self) -> None:
         cache = self.make_cache()
-        self.seed("fake/1.pdf")
+        self.seed("fake/1.pdf", _ENTRY)
         cache.put("fake/1.pdf", _ENTRY)
         assert cache.delete("fake/1.pdf") is True
         assert cache.delete("fake/1.pdf") is False

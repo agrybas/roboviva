@@ -2,38 +2,48 @@
 # Copyright (C) 2026 Roboviva contributors
 """The filesystem cache and blob store: one root shared by the CLI ``--cache`` and the HTTP service.
 
-Layout (02 section 3.2)::
+Layout (a deviation from 02 section 3.2, which has one file per blob; see the M9 log)::
 
-    <root>/blobs/<key>          the rendered artifact
-    <root>/meta/<key>.json      the sidecar: blob description and cache entry (the commit marker)
+    <root>/blobs/<key>/<sha256>    the rendered artifact, named by its own digest (immutable)
+    <root>/meta/<key>.json         the sidecar: names the blob it describes, plus the cache entry
 
-Rules:
+Design:
 
-* Every write goes through ``_fsutil.atomic_write``, so a reader sees the old file or the new one.
-* ``FileSystemBlobStore.put`` removes the old sidecar, writes the blob, then writes the sidecar. A
-  crash in between leaves a blob without a sidecar, which ``Cache.get`` reports as a miss.
-* The root and its folders are created lazily, with mode 0700, on the first write.
-* Every path is built from a validated key and checked to stay under the root after symlinks are
-  resolved. Windows reserved device names are refused on every platform, so a store folder is
-  portable.
+* **The sidecar is the commit marker and names its blob.** A blob file is never overwritten with
+  different bytes (its name is its digest), and the sidecar is replaced atomically, last. A reader
+  therefore always gets a blob and a validator that were written together; two writers of one
+  key leave the pair of whichever sidecar landed last. No lock is needed.
+* ``Cache.put`` merges the entry into the sidecar it reads, but only when that sidecar's blob was
+  stored with the same ``META_VALIDATOR`` and ``META_FINGERPRINT`` (a newer blob owns the sidecar
+  otherwise), and ``Cache.get`` repeats the check, so an entry never decorates a different blob.
+* A crash between the blob and the sidecar leaves an unreferenced blob: the old sidecar (or none)
+  still describes the old pair (or a miss). Unreferenced blobs and temp files older than
+  ``_GRACE`` seconds are removed by the next ``put`` of the same key; ``delete`` removes them all.
+* Every write goes through ``_fsutil.atomic_write`` (data and directory fsynced). The root and its
+  folders are created lazily with mode 0700. Every path is built from a validated key and checked
+  to stay under the root after symlinks are resolved; Windows reserved device names are refused
+  on every platform.
 * Writes raise ``OSError`` (D30), scrubbed of paths: only the errno and its standard text remain.
   Read errors are a miss. ``generate`` turns the first into ``StorageFailed`` or a warning.
-* There is no lock and no eviction. Two writers of one key finish in some order and the blob is
-  always one whole payload; the sidecar belongs to whichever blob write finished last.
+* No lock, no eviction thread. On Windows a write may fail with a sharing violation while a reader
+  holds the target open (Python opens without ``FILE_SHARE_DELETE``); sidecars are tiny and
+  blobs are never replaced, so the window is a few microseconds and a short retry covers it.
 
 The module needs nothing beyond the standard library and ``roboviva.ports``.
 """
 
+import contextlib
 import errno
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from roboviva._fsutil import atomic_write
+from roboviva._fsutil import atomic_write, fsync_dir
 from roboviva.ports import (
     META_FINGERPRINT,
     META_STORED_AT,
@@ -55,7 +65,9 @@ _WINDOWS_RESERVED = frozenset(
     {"con", "prn", "aux", "nul", "conin$", "conout$"}
     | {f"{name}{n}" for name in ("com", "lpt") for n in "0123456789¹²³"}
 )
-_CONTENT_TYPES = {".pdf": "application/pdf", ".json": "application/json", ".txt": "text/plain"}
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_GRACE = 300.0  # seconds before an unreferenced blob or a stray temp file may be removed
+_WINDOWS_BUSY = (5, 32)  # ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION on os.replace
 _REPLACE_RETRIES = 5  # Windows only: a reader holding the target open makes os.replace fail
 
 
@@ -133,8 +145,9 @@ class _Root:
                 try:
                     atomic_write(path, data, mode=_FILE_MODE)
                     return
-                except PermissionError:
-                    if _platform() != "win32" or attempt == _REPLACE_RETRIES - 1:
+                except PermissionError as exc:
+                    sharing = getattr(exc, "winerror", None) in _WINDOWS_BUSY
+                    if _platform() != "win32" or not sharing or attempt == _REPLACE_RETRIES - 1:
                         raise
                     time.sleep(0.02 * (attempt + 1))
         except OSError as exc:
@@ -148,6 +161,7 @@ class _Root:
             return False
         except OSError as exc:
             raise _scrub(exc) from None
+        fsync_dir(os.path.dirname(path))
         return True
 
     def _make_dirs(self, folder: str) -> None:
@@ -174,30 +188,97 @@ def _doc_blob(doc: Mapping[str, Any]) -> Mapping[str, Any] | None:
     return blob if isinstance(blob, dict) else None
 
 
-def _entry_from(doc: Mapping[str, Any]) -> CacheEntry | None:
-    """The cache entry in a sidecar, or the one the blob's ``META_*`` metadata spells out."""
+def _agrees(entry: CacheEntry, metadata: Mapping[str, Any]) -> bool:
+    """Whether the blob's own validator and fingerprint (if it has them) are the entry's."""
+    validator = metadata.get(META_VALIDATOR, entry.validator)
+    fingerprint = metadata.get(META_FINGERPRINT, entry.fingerprint)
+    return bool(validator == entry.validator and fingerprint == entry.fingerprint)
+
+
+def _entry_from(doc: Mapping[str, Any], metadata: Mapping[str, Any]) -> CacheEntry | None:
+    """The entry of a sidecar: the one put, or the one the blob's ``META_*`` metadata spells out.
+
+    ``"entry": null`` is a deletion. An entry that contradicts its blob's metadata is a miss.
+    """
     try:
-        raw = doc.get("entry")
+        raw = doc.get("entry", ...)
         if isinstance(raw, dict):
-            return CacheEntry.model_validate(raw)
-        blob = _doc_blob(doc)
-        meta = None if blob is None else blob.get("metadata")
-        if (
-            isinstance(meta, dict)
-            and {META_VALIDATOR, META_FINGERPRINT, META_STORED_AT} <= meta.keys()
-        ):
-            return CacheEntry(
-                validator=meta[META_VALIDATOR],
-                stored_at=float(meta[META_STORED_AT]),
-                fingerprint=meta[META_FINGERPRINT],
-            )
+            entry = CacheEntry.model_validate(raw)
+            return entry if _agrees(entry, metadata) else None
+        if raw is None or not {META_VALIDATOR, META_FINGERPRINT, META_STORED_AT} <= metadata.keys():
+            return None
+        return CacheEntry(
+            validator=metadata[META_VALIDATOR],
+            stored_at=float(metadata[META_STORED_AT]),
+            fingerprint=metadata[META_FINGERPRINT],
+        )
     except (ValueError, TypeError):
         return None
-    return None
 
 
 def _dump(doc: Mapping[str, Any]) -> bytes:
     return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+class _Committed:
+    """A sidecar and the blob it names, both present and agreeing on size."""
+
+    def __init__(self, doc: dict[str, Any], info: BlobInfo, blob_path: str) -> None:
+        self.doc = doc
+        self.info = info
+        self.blob_path = blob_path
+
+
+def _info_of(key: str, doc: Mapping[str, Any] | None) -> BlobInfo | None:
+    """The blob a sidecar describes, or None when it is missing, malformed or has a bad digest."""
+    described = None if doc is None else _doc_blob(doc)
+    if described is None:
+        return None
+    try:
+        info = BlobInfo(key=key, **described)
+    except (ValueError, TypeError):
+        return None
+    return info if _SHA256.fullmatch(info.sha256) else None  # the digest becomes a file name
+
+
+def _committed(fs: _Root, key: str) -> _Committed | None:
+    """The committed state of ``key``, or None (a miss). ``ValueError`` for an unsafe key."""
+    try:
+        meta = fs.path(_META, key, suffix=_SIDECAR_SUFFIX)
+        folder = fs.path(_BLOBS, key)
+    except _Escape:
+        return None
+    doc = fs.read_doc(meta)
+    info = _info_of(key, doc)
+    if doc is None or info is None:
+        return None
+    blob = os.path.join(folder, info.sha256)
+    try:
+        sized = os.stat(blob).st_size == info.size
+    except OSError:
+        return None
+    return _Committed(doc, info, blob) if sized else None
+
+
+def _sweep(folder: str, keep: str, *, prefix: str = "") -> None:
+    """Remove stray temp files and unreferenced blobs in ``folder`` older than the grace period."""
+    now = time.time()
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for name in names:
+        if name == keep:
+            continue
+        stray = name.startswith(f".{prefix}") and name.endswith(".tmp")
+        if not (stray or (not prefix and _SHA256.fullmatch(name))):
+            continue
+        path = os.path.join(folder, name)
+        try:
+            if now - os.stat(path).st_mtime > _GRACE:
+                os.unlink(path)
+        except OSError:
+            continue
 
 
 class FileSystemCache:
@@ -207,19 +288,15 @@ class FileSystemCache:
         self._fs = _Root(root)
 
     def get(self, key: str) -> CacheEntry | None:
-        """The entry if its sidecar parses and its blob exists; otherwise None (a miss)."""
-        try:
-            meta = self._fs.path(_META, key, suffix=_SIDECAR_SUFFIX)
-            blob = self._fs.path(_BLOBS, key)
-        except _Escape:
-            return None
-        doc = self._fs.read_doc(meta)
-        if doc is None or not os.path.isfile(blob):
-            return None
-        return _entry_from(doc)
+        """The entry if its sidecar parses and the blob it names exists; otherwise None."""
+        state = _committed(self._fs, key)
+        return None if state is None else _entry_from(state.doc, state.info.metadata)
 
     def put(self, key: str, entry: CacheEntry) -> None:
         """Record ``entry`` in the sidecar, keeping the blob description already there.
+
+        Does nothing when the sidecar's blob was stored with a different validator or
+        fingerprint: a newer blob owns the key and ``entry`` belongs to the superseded one.
 
         Raises:
             ValueError: ``key`` is not a safe artifact key.
@@ -230,16 +307,32 @@ class FileSystemCache:
         except _Escape as exc:
             raise _scrub(exc) from None
         doc = self._fs.read_doc(meta) or {}
+        described = _doc_blob(doc)
+        metadata = None if described is None else described.get("metadata")
+        if isinstance(metadata, dict) and not _agrees(entry, metadata):
+            return
         doc["entry"] = entry.model_dump(mode="json")
         self._fs.write(meta, _dump(doc))
 
     def delete(self, key: str) -> bool:
-        """Remove the sidecar (the blob stays); whether one existed."""
+        """Forget the entry (the blob stays); whether one existed."""
         try:
             meta = self._fs.path(_META, key, suffix=_SIDECAR_SUFFIX)
         except _Escape as exc:
             raise _scrub(exc) from None
-        return self._fs.remove(meta)
+        doc = self._fs.read_doc(meta)
+        if doc is None:
+            return False
+        described = _doc_blob(doc)
+        metadata = None if described is None else described.get("metadata")
+        existed = _entry_from(doc, metadata if isinstance(metadata, dict) else {}) is not None
+        if existed:
+            if described is None:
+                self._fs.remove(meta)
+            else:
+                doc["entry"] = None
+                self._fs.write(meta, _dump(doc))
+        return existed
 
     def entries(self) -> Iterable[tuple[str, CacheEntry]]:
         """A snapshot of every committed (key, entry) pair; stray and corrupt files are skipped."""
@@ -276,18 +369,20 @@ class FileSystemBlobStore:
         content_type: str,
         metadata: Mapping[str, str] | None = None,
     ) -> BlobInfo:
-        """Write the blob, then its sidecar. Raises ``OSError`` (no path) when unwritable.
+        """Write the blob (named by its digest), then the sidecar that commits it.
 
-        The old sidecar goes first, so a crash before the new one lands is a cache miss, never a
-        stale validator over new bytes.
+        Raises ``OSError`` (no path in the message) when the root is unwritable. A new sidecar
+        carries no cache entry of its own: the one in ``metadata`` (``META_*``) or a later
+        ``Cache.put`` supplies it.
         """
         try:
-            blob = self._fs.path(_BLOBS, key)
+            folder = self._fs.path(_BLOBS, key)
             meta = self._fs.path(_META, key, suffix=_SIDECAR_SUFFIX)
         except _Escape as exc:
             raise _scrub(exc) from None
         meta_map = dict(metadata or {})
-        self._fs.remove(meta)
+        digest = hashlib.sha256(data).hexdigest()
+        blob = os.path.join(folder, digest)
         self._fs.write(blob, data)
         stored_at = _parse_stored_at(meta_map)
         if stored_at is None:
@@ -300,62 +395,42 @@ class FileSystemBlobStore:
             size=len(data),
             content_type=content_type,
             stored_at=stored_at,
-            sha256=hashlib.sha256(data).hexdigest(),
+            sha256=digest,
             metadata=meta_map,
         )
         self._fs.write(meta, _dump({"blob": info.model_dump(mode="json", exclude={"key"})}))
+        _sweep(folder, digest)
+        _sweep(os.path.dirname(meta), "", prefix=f"{os.path.basename(meta)}.roboviva-")
         return info
 
     def get(self, key: str) -> bytes | None:
         """The bytes, or None."""
-        try:
-            return self._fs.read(self._fs.path(_BLOBS, key))
-        except _Escape:
-            return None
+        state = _committed(self._fs, key)
+        return None if state is None else self._fs.read(state.blob_path)
 
     def stat(self, key: str) -> BlobInfo | None:
-        """Describe the blob without reading it when its sidecar is there.
-
-        Without a sidecar (an interrupted write, or a deleted cache entry) the size and the
-        modification time come from the file, the type from the extension, and the digest from
-        reading the file.
-        """
-        try:
-            blob = self._fs.path(_BLOBS, key)
-            meta = self._fs.path(_META, key, suffix=_SIDECAR_SUFFIX)
-            status = os.stat(blob)
-        except (_Escape, OSError):
-            return None
-        if not os.path.isfile(blob):
-            return None
-        doc = self._fs.read_doc(meta)
-        described = None if doc is None else _doc_blob(doc)
-        if described is not None:
-            info = _info_from(key, status, described)
-            if info is not None:
-                return info
-        data = self._fs.read(blob)
-        if data is None:
-            return None
-        extension = os.path.splitext(key)[1]
-        return BlobInfo(
-            key=key,
-            size=len(data),
-            content_type=_CONTENT_TYPES.get(extension, "application/octet-stream"),
-            stored_at=status.st_mtime,
-            sha256=hashlib.sha256(data).hexdigest(),
-            metadata={},
-        )
+        """The sidecar's description of the blob, after checking the blob is there. No body read."""
+        state = _committed(self._fs, key)
+        return None if state is None else state.info
 
     def delete(self, key: str) -> bool:
-        """Remove the sidecar, then the blob; whether a blob was removed."""
+        """Remove the sidecar, then every blob of the key; whether the key was stored."""
         try:
-            blob = self._fs.path(_BLOBS, key)
             meta = self._fs.path(_META, key, suffix=_SIDECAR_SUFFIX)
+            folder = self._fs.path(_BLOBS, key)
         except _Escape as exc:
             raise _scrub(exc) from None
-        self._fs.remove(meta)
-        return self._fs.remove(blob)
+        existed = self._fs.remove(meta)
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return existed
+        for name in names:
+            if _SHA256.fullmatch(name) or (name.startswith(".") and name.endswith(".tmp")):
+                self._fs.remove(os.path.join(folder, name))
+        with contextlib.suppress(OSError):
+            os.rmdir(folder)
+        return existed
 
     def url_for(self, key: str) -> str | None:
         """``<base_url>/<key>`` when a base URL was given, else None."""
@@ -369,12 +444,3 @@ def _parse_stored_at(metadata: Mapping[str, str]) -> float | None:
     except (KeyError, ValueError):
         return None
     return value if value == value and abs(value) != float("inf") else None
-
-
-def _info_from(key: str, status: os.stat_result, described: Mapping[str, Any]) -> BlobInfo | None:
-    """The ``BlobInfo`` a sidecar describes, or None when malformed or at odds with the file."""
-    try:
-        info = BlobInfo(key=key, **described)
-    except (ValueError, TypeError):
-        return None
-    return info if info.size == status.st_size else None

@@ -6,8 +6,11 @@ import dataclasses
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -33,6 +36,11 @@ def root(tmp_path: Path) -> Path:
     return tmp_path / "store"
 
 
+def _blob_file(root: Path, key: str = "fake/1.pdf", data: bytes = b"data") -> Path:
+    """Where the blob store keeps ``data`` for ``key`` (named by its digest)."""
+    return root / "blobs" / key / hashlib.sha256(data).hexdigest()
+
+
 def _commit(root: Path, key: str = "fake/1.pdf", data: bytes = b"data") -> None:
     FileSystemBlobStore(root).put(key, data, content_type=_PDF)
     FileSystemCache(root).put(key, _ENTRY)
@@ -45,12 +53,12 @@ class TestLayout:
         assert blobs.get("fake/1.pdf") is None
         assert not root.exists()  # reads create nothing
         blobs.put("fake/1.pdf", b"x", content_type=_PDF)
-        assert (root / "blobs" / "fake" / "1.pdf").read_bytes() == b"x"
+        assert _blob_file(root, data=b"x").read_bytes() == b"x"
         assert (root / "meta" / "fake" / "1.pdf.json").is_file()
         if sys.platform != "win32":
             for folder in (root, root / "blobs", root / "meta", root / "blobs" / "fake"):
                 assert folder.stat().st_mode & 0o777 == 0o700
-            assert (root / "blobs" / "fake" / "1.pdf").stat().st_mode & 0o777 == 0o600
+            assert _blob_file(root, data=b"x").stat().st_mode & 0o777 == 0o600
 
     def test_a_relative_root_is_pinned_at_construction(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -60,7 +68,7 @@ class TestLayout:
         (tmp_path / "other").mkdir()
         monkeypatch.chdir(tmp_path / "other")
         store.put("a/1.bin", b"x", content_type="x/y")
-        assert (tmp_path / "rel" / "blobs" / "a" / "1.bin").is_file()
+        assert (tmp_path / "rel" / "meta" / "a" / "1.bin.json").is_file()
 
     def test_sidecar_is_json_with_the_blob_description(self, root: Path) -> None:
         blobs = FileSystemBlobStore(root)
@@ -69,30 +77,41 @@ class TestLayout:
         assert doc["blob"]["sha256"] == hashlib.sha256(b"x").hexdigest()
         assert doc["blob"]["metadata"] == {"n": "é"}
 
-    def test_stat_without_a_sidecar_falls_back_to_the_file(self, root: Path) -> None:
+    def test_without_a_sidecar_there_is_no_blob(self, root: Path) -> None:
         blobs = FileSystemBlobStore(root)
         blobs.put("fake/1.pdf", b"abc", content_type="text/plain")
         (root / "meta" / "fake" / "1.pdf.json").unlink()
-        info = blobs.stat("fake/1.pdf")
-        assert info is not None
-        assert (info.size, info.content_type) == (3, _PDF)
-        assert info.sha256 == hashlib.sha256(b"abc").hexdigest()
-        assert info.stored_at == (root / "blobs" / "fake" / "1.pdf").stat().st_mtime
+        assert blobs.stat("fake/1.pdf") is None
+        assert blobs.get("fake/1.pdf") is None
+
+    def test_stat_reads_no_body(self, root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        blobs = FileSystemBlobStore(root)
+        info = blobs.put("fake/1.pdf", b"abc", content_type="text/plain")
+        monkeypatch.setattr(blobs._fs, "read", lambda _path: pytest.fail("body read"))
+        assert blobs.stat("fake/1.pdf") == info
 
     def test_stored_at_without_metadata_is_the_file_time(self, root: Path) -> None:
         blobs = FileSystemBlobStore(root)
         info = blobs.put("fake/1.pdf", b"abc", content_type=_PDF)
-        assert info.stored_at == (root / "blobs" / "fake" / "1.pdf").stat().st_mtime
+        assert info.stored_at == _blob_file(root, data=b"abc").stat().st_mtime
         assert blobs.stat("fake/1.pdf") == info
 
-    def test_a_sidecar_that_contradicts_the_file_is_ignored(self, root: Path) -> None:
+    def test_a_blob_that_contradicts_its_sidecar_is_a_miss(self, root: Path) -> None:
         blobs = FileSystemBlobStore(root)
         blobs.put("fake/1.pdf", b"abc", content_type="text/plain")
-        (root / "blobs" / "fake" / "1.pdf").write_bytes(b"abcdef")
-        info = blobs.stat("fake/1.pdf")
-        assert info is not None
-        assert info.size == 6
-        assert info.content_type == _PDF  # recovered from the extension
+        _blob_file(root, data=b"abc").write_bytes(b"abcdef")
+        assert blobs.stat("fake/1.pdf") is None
+        assert blobs.get("fake/1.pdf") is None
+
+    @pytest.mark.parametrize("digest", ["../../../x", "A" * 64, "0" * 63, "", 5])
+    def test_a_sidecar_digest_is_never_a_path(self, root: Path, digest: object) -> None:
+        _commit(root)
+        sidecar = root / "meta" / "fake" / "1.pdf.json"
+        doc = json.loads(sidecar.read_bytes())
+        doc["blob"]["sha256"] = digest
+        sidecar.write_bytes(json.dumps(doc).encode())
+        assert FileSystemBlobStore(root).get("fake/1.pdf") is None
+        assert FileSystemCache(root).get("fake/1.pdf") is None
 
     def test_cache_entry_comes_from_blob_metadata_when_none_was_put(self, root: Path) -> None:
         meta = {META_VALIDATOR: "v9", META_FINGERPRINT: "fp9", META_STORED_AT: "42.5"}
@@ -148,13 +167,11 @@ class TestLayout:
         _commit(root)
         (root / "meta" / "fake" / "1.pdf.json").write_bytes(content)
         assert FileSystemCache(root).get("fake/1.pdf") is None
-        info = FileSystemBlobStore(root).stat("fake/1.pdf")
-        assert info is not None
-        assert info.size == 4
+        assert FileSystemBlobStore(root).stat("fake/1.pdf") is None
 
     def test_a_vanished_blob_is_a_miss(self, root: Path) -> None:
         _commit(root)
-        (root / "blobs" / "fake" / "1.pdf").unlink()
+        _blob_file(root).unlink()
         assert FileSystemCache(root).get("fake/1.pdf") is None
         assert FileSystemBlobStore(root).stat("fake/1.pdf") is None
 
@@ -229,7 +246,13 @@ class TestTraversal:
         root.symlink_to(real, target_is_directory=True)
         _commit(root)
         assert FileSystemCache(root).get("fake/1.pdf") == _ENTRY
-        assert (real / "blobs" / "fake" / "1.pdf").is_file()
+        assert (real / "blobs" / "fake" / "1.pdf").is_dir()
+
+
+def _sharing_violation() -> PermissionError:
+    error = PermissionError(13, "Permission denied")
+    error.winerror = 32  # type: ignore[attr-defined]  # ERROR_SHARING_VIOLATION
+    return error
 
 
 class TestUnwritable:
@@ -280,7 +303,7 @@ class TestUnwritable:
                 folder.chmod(0o700)
 
     def test_a_directory_in_the_way_is_an_oserror(self, root: Path) -> None:
-        (root / "blobs" / "fake" / "1.pdf").mkdir(parents=True)
+        (root / "meta" / "fake" / "1.pdf.json").mkdir(parents=True)
         with pytest.raises(OSError) as caught:  # noqa: PT011
             FileSystemBlobStore(root).put("fake/1.pdf", b"x", content_type=_PDF)
         assert str(root) not in str(caught.value)
@@ -301,7 +324,7 @@ class TestUnwritable:
         def flaky(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> None:
             calls.append(os.fspath(path))
             if len(calls) < 3:
-                raise PermissionError(13, "Permission denied")
+                raise _sharing_violation()
             real(path, data, mode=mode)
 
         monkeypatch.setattr("roboviva.stores.filesystem.atomic_write", flaky)
@@ -309,6 +332,21 @@ class TestUnwritable:
         monkeypatch.setattr("time.sleep", lambda _s: None)
         FileSystemBlobStore(root).put("fake/1.pdf", b"x", content_type=_PDF)
         assert len(calls) == 4  # two refused blob writes, the blob, the sidecar
+
+    def test_windows_does_not_retry_a_plain_refusal(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls: list[int] = []
+
+        def refuse(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> None:
+            calls.append(1)
+            raise PermissionError(13, "Permission denied")  # no winerror: a read-only folder
+
+        monkeypatch.setattr("roboviva.stores.filesystem.atomic_write", refuse)
+        monkeypatch.setattr(filesystem, "_platform", lambda: "win32")
+        with pytest.raises(PermissionError):
+            FileSystemBlobStore(root).put("fake/1.pdf", b"x", content_type=_PDF)
+        assert calls == [1]
 
     def test_elsewhere_a_permission_error_is_not_retried(
         self, root: Path, monkeypatch: pytest.MonkeyPatch
@@ -339,16 +377,18 @@ store = filesystem.FileSystemBlobStore(sys.argv[1])
 store.put('fake/1.pdf', b'new bytes', content_type='application/pdf')
 """
 
-_CHILD_WRITER = """
-import sys
+_CHILD_ONE_SHOT = """
+import os, sys, time
 from roboviva.stores.filesystem import FileSystemBlobStore, FileSystemCache
 from roboviva.ports import CacheEntry
-root, n = sys.argv[1], int(sys.argv[2])
+root, n, gate = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 payload = bytes([n]) * 200_000
+meta = {'validator': f'v{n}', 'fingerprint': 'fp', 'stored-at': str(float(n))}
 blobs, cache = FileSystemBlobStore(root), FileSystemCache(root)
-for i in range(30):
-    blobs.put('fake/1.pdf', payload, content_type='application/pdf')
-    cache.put('fake/1.pdf', CacheEntry(validator=f'v{n}', stored_at=float(i), fingerprint='fp'))
+while not os.path.exists(gate):
+    time.sleep(0.0005)
+blobs.put('fake/1.pdf', payload, content_type='application/pdf', metadata=meta)
+cache.put('fake/1.pdf', CacheEntry(validator=f'v{n}', stored_at=float(n), fingerprint='fp'))
 """
 
 
@@ -356,25 +396,49 @@ def _run_child(code: str, *args: str | Path) -> subprocess.Popen[bytes]:
     return subprocess.Popen([sys.executable, "-I", "-c", code, *map(str, args)])
 
 
+def _meta(n: int) -> dict[str, str]:
+    return {META_VALIDATOR: f"v{n}", META_FINGERPRINT: "fp", META_STORED_AT: str(float(n))}
+
+
+def _assert_one_consistent_pair(root: Path) -> None:
+    """The blob, its description and the cache entry all come from the same writer."""
+    blobs, cache = FileSystemBlobStore(root), FileSystemCache(root)
+    data, info, entry = blobs.get("fake/1.pdf"), blobs.stat("fake/1.pdf"), cache.get("fake/1.pdf")
+    assert data is not None
+    assert info is not None
+    assert entry is not None
+    writer = data[0]
+    assert data == bytes([writer]) * len(data)
+    assert info.sha256 == hashlib.sha256(data).hexdigest()
+    assert info.metadata[META_VALIDATOR] == f"v{writer}"
+    assert entry.validator == f"v{writer}"
+
+
 class TestCrashAndConcurrency:
-    def test_a_kill_between_the_blob_and_the_sidecar_is_a_miss(self, root: Path) -> None:
-        _commit(root, data=b"old")
+    def test_a_kill_between_the_blob_and_the_sidecar_leaves_the_old_pair(self, root: Path) -> None:
+        FileSystemBlobStore(root).put("fake/1.pdf", b"old", content_type=_PDF, metadata=_meta(1))
         child = _run_child(_CHILD_KILLED_BETWEEN, root)
         assert child.wait(60) == 9
         blobs = FileSystemBlobStore(root)
-        assert FileSystemCache(root).get("fake/1.pdf") is None  # never the stale validator
-        assert dict(FileSystemCache(root).entries()) == {}
-        assert blobs.get("fake/1.pdf") == b"new bytes"  # the blob itself is whole
-        info = blobs.stat("fake/1.pdf")
-        assert info is not None
-        assert info.size == len(b"new bytes")
+        entry = FileSystemCache(root).get("fake/1.pdf")
+        assert entry is not None
+        assert entry.validator == "v1"  # the validator still goes with the bytes it was stored with
+        assert blobs.get("fake/1.pdf") == b"old"
+        assert _blob_file(root, data=b"new bytes").is_file()  # the orphan waits for the sweep
         blobs.put("fake/1.pdf", b"again", content_type=_PDF)  # and the store heals
         assert blobs.get("fake/1.pdf") == b"again"
 
-    def test_an_interrupt_between_the_two_writes_is_a_miss(
+    def test_a_kill_before_the_first_sidecar_is_a_miss(self, root: Path) -> None:
+        child = _run_child(_CHILD_KILLED_BETWEEN, root)
+        assert child.wait(60) == 9
+        assert FileSystemCache(root).get("fake/1.pdf") is None
+        assert FileSystemBlobStore(root).get("fake/1.pdf") is None
+        assert dict(FileSystemCache(root).entries()) == {}
+
+    def test_an_interrupt_between_the_two_writes_leaves_the_old_pair(
         self, root: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _commit(root, data=b"old")
+        FileSystemBlobStore(root).put("fake/1.pdf", b"old", content_type=_PDF, metadata=_meta(1))
         real = atomic_write
 
         def write(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> None:
@@ -384,39 +448,155 @@ class TestCrashAndConcurrency:
 
         monkeypatch.setattr("roboviva.stores.filesystem.atomic_write", write)
         with pytest.raises(KeyboardInterrupt):
-            FileSystemBlobStore(root).put("fake/1.pdf", b"new", content_type=_PDF)
-        assert FileSystemCache(root).get("fake/1.pdf") is None
+            FileSystemBlobStore(root).put(
+                "fake/1.pdf", b"new", content_type=_PDF, metadata=_meta(2)
+            )
+        monkeypatch.undo()
+        assert FileSystemBlobStore(root).get("fake/1.pdf") == b"old"
+        entry = FileSystemCache(root).get("fake/1.pdf")
+        assert entry is not None
+        assert entry.validator == "v1"
 
     def test_orphan_temp_files_are_ignored(self, root: Path) -> None:
         _commit(root)
-        (root / "blobs" / "fake" / ".1.pdf.roboviva-0123456789ab.tmp").write_bytes(b"torn")
+        (root / "blobs" / "fake" / "1.pdf" / ".abc.roboviva-0123456789ab.tmp").write_bytes(b"torn")
         (root / "meta" / "fake" / ".1.pdf.json.roboviva-0123456789ab.tmp").write_bytes(b"{")
         assert FileSystemBlobStore(root).get("fake/1.pdf") == b"data"
         assert dict(FileSystemCache(root).entries()) == {"fake/1.pdf": _ENTRY}
 
-    def test_processes_writing_one_key_never_tear_a_blob(self, root: Path) -> None:
-        payloads = {bytes([n]) * 200_000 for n in range(4)}
-        children = [_run_child(_CHILD_WRITER, root, str(n)) for n in range(4)]
+    def test_a_late_entry_for_a_superseded_blob_is_dropped(self, root: Path) -> None:
+        """The ``generate`` interleaving: both blobs land, then the entries arrive swapped."""
         blobs, cache = FileSystemBlobStore(root), FileSystemCache(root)
-        try:
-            while any(child.poll() is None for child in children):
-                data = blobs.get("fake/1.pdf")
-                assert data is None or data in payloads
-                entry = cache.get("fake/1.pdf")
-                assert entry is None or entry.validator in {f"v{n}" for n in range(4)}
-        finally:
-            codes = [child.wait(120) for child in children]
+        blobs.put("fake/1.pdf", bytes([2]) * 10, content_type=_PDF, metadata=_meta(2))
+        blobs.put("fake/1.pdf", bytes([1]) * 10, content_type=_PDF, metadata=_meta(1))
+        cache.put("fake/1.pdf", CacheEntry(validator="v1", stored_at=1.0, fingerprint="fp"))
+        cache.put("fake/1.pdf", CacheEntry(validator="v2", stored_at=2.0, fingerprint="fp"))
+        _assert_one_consistent_pair(root)
+
+    def test_an_entry_that_contradicts_its_blob_is_a_miss(self, root: Path) -> None:
+        FileSystemBlobStore(root).put("fake/1.pdf", b"x", content_type=_PDF, metadata=_meta(1))
+        sidecar = root / "meta" / "fake" / "1.pdf.json"
+        doc = json.loads(sidecar.read_bytes())
+        doc["entry"] = {"validator": "v2", "stored_at": 2.0, "fingerprint": "fp"}
+        sidecar.write_bytes(json.dumps(doc).encode())
+        assert FileSystemCache(root).get("fake/1.pdf") is None
+
+    def test_a_slow_writer_finishing_last_leaves_a_whole_pair(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Writer A stops between its blob and its sidecar while writer B stores a whole pair."""
+        reached, release = threading.Event(), threading.Event()
+        real = atomic_write
+        slow = threading.current_thread()
+
+        def write(path: str | os.PathLike[str], data: bytes, *, mode: int | None = None) -> None:
+            if os.fspath(path).endswith(".json") and threading.current_thread() is not slow:
+                reached.set()
+                assert release.wait(30)
+            real(path, data, mode=mode)
+
+        monkeypatch.setattr("roboviva.stores.filesystem.atomic_write", write)
+        blobs, cache = FileSystemBlobStore(root), FileSystemCache(root)
+
+        def writer_a() -> None:
+            blobs.put("fake/1.pdf", bytes([2]) * 10, content_type=_PDF, metadata=_meta(2))
+            cache.put("fake/1.pdf", CacheEntry(validator="v2", stored_at=2.0, fingerprint="fp"))
+
+        thread = threading.Thread(target=writer_a)
+        thread.start()
+        assert reached.wait(30)
+        blobs.put("fake/1.pdf", bytes([1]) * 10, content_type=_PDF, metadata=_meta(1))
+        cache.put("fake/1.pdf", CacheEntry(validator="v1", stored_at=1.0, fingerprint="fp"))
+        release.set()
+        thread.join(30)
+        _assert_one_consistent_pair(root)
+
+    @pytest.mark.parametrize("trial", range(25))
+    def test_processes_writing_one_key_leave_a_whole_pair(self, root: Path, trial: int) -> None:
+        gate = root.parent / f"go-{trial}"
+        root.mkdir()
+        children = [_run_child(_CHILD_ONE_SHOT, root, str(n), gate) for n in (1, 2, 3, 4)]
+        gate.touch()
+        codes = [child.wait(120) for child in children]
         assert codes == [0, 0, 0, 0]
-        assert blobs.get("fake/1.pdf") in payloads
-        info = blobs.stat("fake/1.pdf")
-        assert info is not None
-        assert info.size == 200_000
-        leftovers = [p for p in root.rglob("*") if p.name.endswith(".tmp")]
-        assert leftovers == []
+        _assert_one_consistent_pair(root)
+        assert [p for p in root.rglob("*") if p.name.endswith(".tmp")] == []
+
+    def test_every_replace_is_followed_by_a_directory_fsync(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        if sys.platform == "win32":
+            pytest.skip("directories cannot be fsynced on Windows")
+        synced: list[bool] = []
+        real = os.fsync
+
+        def spy(fd: int) -> None:
+            synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
+            real(fd)
+
+        monkeypatch.setattr(os, "fsync", spy)
+        blobs = FileSystemBlobStore(root)
+        blobs.put("fake/1.pdf", b"x", content_type=_PDF)
+        assert synced == [False, True, False, True]  # blob, its folder, sidecar, its folder
+        synced.clear()
+        blobs.delete("fake/1.pdf")
+        assert True in synced  # the unlinks are made durable too
+
+
+class TestSweep:
+    def _age(self, path: Path, seconds: float) -> None:
+        then = time.time() - seconds
+        os.utime(path, (then, then))
+
+    def test_an_old_unreferenced_blob_goes_with_the_next_put(self, root: Path) -> None:
+        blobs = FileSystemBlobStore(root)
+        blobs.put("fake/1.pdf", b"one", content_type=_PDF)
+        old = _blob_file(root, data=b"one")
+        self._age(old, 3600)
+        blobs.put("fake/1.pdf", b"two", content_type=_PDF)
+        assert not old.exists()
+        assert blobs.get("fake/1.pdf") == b"two"
+
+    def test_a_young_unreferenced_blob_stays(self, root: Path) -> None:
+        blobs = FileSystemBlobStore(root)
+        blobs.put("fake/1.pdf", b"one", content_type=_PDF)
+        blobs.put("fake/1.pdf", b"two", content_type=_PDF)  # "one" is seconds old
+        assert _blob_file(root, data=b"one").exists()
+
+    def test_the_referenced_blob_is_never_swept(self, root: Path) -> None:
+        blobs = FileSystemBlobStore(root)
+        blobs.put("fake/1.pdf", b"one", content_type=_PDF)
+        self._age(_blob_file(root, data=b"one"), 3600)
+        blobs.put("fake/1.pdf", b"one", content_type=_PDF)  # rewriting the same bytes
+        assert blobs.get("fake/1.pdf") == b"one"
+
+    def test_old_temp_files_are_swept_and_young_ones_stay(self, root: Path) -> None:
+        blobs = FileSystemBlobStore(root)
+        blobs.put("fake/1.pdf", b"one", content_type=_PDF)
+        old_blob = root / "blobs" / "fake" / "1.pdf" / ".x.roboviva-aaaaaaaaaaaa.tmp"
+        old_meta = root / "meta" / "fake" / ".1.pdf.json.roboviva-aaaaaaaaaaaa.tmp"
+        young = root / "meta" / "fake" / ".1.pdf.json.roboviva-bbbbbbbbbbbb.tmp"
+        other = root / "meta" / "fake" / ".2.pdf.json.roboviva-aaaaaaaaaaaa.tmp"
+        for path in (old_blob, old_meta, young, other):
+            path.write_bytes(b"torn")
+        for path in (old_blob, old_meta, other):
+            self._age(path, 3600)
+        blobs.put("fake/1.pdf", b"two", content_type=_PDF)
+        assert not old_blob.exists()
+        assert not old_meta.exists()
+        assert young.exists()
+        assert other.exists()  # another key's temp file is not ours to touch
+
+    def test_delete_removes_every_blob_of_the_key(self, root: Path) -> None:
+        blobs = FileSystemBlobStore(root)
+        blobs.put("fake/1.pdf", b"one", content_type=_PDF)
+        blobs.put("fake/1.pdf", b"two", content_type=_PDF)
+        blobs.put("fake/2.pdf", b"keep", content_type=_PDF)
+        assert blobs.delete("fake/1.pdf")
+        assert not (root / "blobs" / "fake" / "1.pdf").exists()
+        assert blobs.get("fake/2.pdf") == b"keep"
 
     def test_threads_writing_one_key_never_tear_a_blob(self, root: Path) -> None:
-        import threading
-
         payloads = [bytes([n]) * 100_000 for n in range(8)]
         blobs = FileSystemBlobStore(root)
         threads = [
