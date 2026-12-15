@@ -9,7 +9,7 @@ description = "Cycling cue sheets from navigation routes"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later AND OFL-1.1"  # the code, and the bundled OFL fonts
-license-files = ["LICENSE", "src/roboviva/renderers/pdf/assets/fonts/licenses/*"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES", "src/roboviva/renderers/pdf/assets/fonts/licenses/*"]
 dependencies = [
   "reportlab>=5.1,<6",
   "pydantic>=2.12,<3",

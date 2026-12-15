@@ -68,3 +68,18 @@ def test_the_licence_metadata_covers_the_code_and_the_fonts(wheel: Path) -> None
         (name,) = [n for n in archive.namelist() if n.endswith(".dist-info/METADATA")]
         metadata = archive.read(name).decode("utf-8")
     assert "License-Expression: AGPL-3.0-or-later AND OFL-1.1" in metadata
+
+
+def test_the_wheel_passes_the_licence_allow_list(wheel: Path) -> None:
+    """Fonts, licence texts, THIRD_PARTY_NOTICES and the licence expression (07 section 7.4)."""
+    spec = importlib.util.spec_from_file_location(
+        "check_licenses", ROOT / "tools/check_licenses.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    assert tool.check_wheel(wheel) == []
+    names = zipfile.ZipFile(wheel).namelist()
+    assert any(n.endswith(".dist-info/licenses/THIRD_PARTY_NOTICES") for n in names)
+    assert any(n.endswith(".dist-info/licenses/LICENSE") for n in names)
