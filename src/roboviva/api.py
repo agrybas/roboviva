@@ -20,6 +20,7 @@ import logging
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import TYPE_CHECKING
 
 from roboviva import __version__
 from roboviva.contract import (
@@ -36,6 +37,7 @@ from roboviva.errors import (
     ConfigurationError,
     InternalError,
     InvalidRequest,
+    RenderFailed,
     RobovivaError,
     StorageFailed,
 )
@@ -49,6 +51,9 @@ from roboviva.services import Services
 from roboviva.sheet.builder import build_sheet
 from roboviva.stores.keys import artifact_key
 from roboviva.templates.base import Template
+
+if TYPE_CHECKING:
+    from roboviva.sheet.model import CueSheet
 
 __all__ = ["fetch_route", "generate", "preload", "resolve_source"]
 
@@ -177,7 +182,7 @@ def _generate(request: Request, svc: Services) -> Result:
         )
     )
     started = time.perf_counter()
-    data = renderer.render(sheet)  # exactly one render per regeneration
+    data = _render(renderer, sheet, ref)  # exactly one render per regeneration
     emit(
         Event(
             stage=Stage.RENDER_DONE,
@@ -240,6 +245,23 @@ def _generate(request: Request, svc: Services) -> Result:
         artifact=artifact,
         validator=outcome.validator,
     )
+
+
+def _render(renderer: Renderer, sheet: "CueSheet", ref: SourceRef) -> bytes:
+    """Render, giving a ``RenderFailed`` the public message of 02 section 6.2.
+
+    A renderer knows the sheet, not the route, so its own message cannot say which route to report.
+    The original message and detail stay in ``detail`` and the original error is the ``__cause__``.
+    """
+    try:
+        return renderer.render(sheet)
+    except RenderFailed as exc:
+        raise RenderFailed(
+            f"could not make the {renderer.name.upper()} for route {ref.key}; "
+            "please report this route number",
+            detail=exc.detail or exc.message,
+            reason=exc.reason,
+        ) from exc
 
 
 def _filename(ref: SourceRef, template: Template, renderer: Renderer) -> str:

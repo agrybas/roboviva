@@ -417,8 +417,14 @@ class TestUnexpectedErrors:
     def test_a_render_failure_propagates_as_render_failed(self, world: World) -> None:
         renderers = type(world.svc.renderers).default()
         renderers.register(FailingRenderer())
-        with pytest.raises(RenderFailed):
+        with pytest.raises(RenderFailed) as caught:
             generate(_request(), dataclasses.replace(world.svc, renderers=renderers))
+        # the exact public message of 02 section 6.2, with the route to report
+        assert caught.value.message == (
+            "could not make the PDF for route 1; please report this route number"
+        )
+        assert "for this route" in (caught.value.detail or "")  # the renderer's own words, for logs
+        assert isinstance(caught.value.__cause__, RenderFailed)
 
     def test_a_crashing_renderer_becomes_an_internal_error_with_its_cause(
         self, world: World
