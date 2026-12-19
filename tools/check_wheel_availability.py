@@ -5,13 +5,17 @@
 
 02 section 8.2 ("wheel availability"): the guarantee that riders and the Lambda zip install wheels
 only is a CI check, not a one-off observation. For every interpreter version V and platform P the
-tool resolves ``pyproject.toml`` with all extras, wheels only:
+tool resolves ``pyproject.toml`` with all extras three ways:
 
-  uv pip compile --only-binary :all: --python-version V --python-platform P pyproject.toml \
-      --extra server --extra aws
+* **locked**, wheels only, constrained to the versions in ``uv.lock`` (``uv export`` as ``-c``):
+  proves the set CI, the image and the Lambda zip really install has a wheel;
+* **newest**, wheels only, and **newest**, sdists allowed: if the two differ, the newest release
+  of some dependency is sdist-only and ``--only-binary`` silently backed off to an older one,
+  which is exactly the case where a rider's install would try a source build.
 
-and fails if any resolution fails (a dependency that has no wheel for that pair). The ``build`` job
-runs it for 3.12 and 3.14; ``--next`` adds 3.15 (the non-blocking weekly leg).
+It fails if any resolution fails or the two newest resolutions differ. With no network it exits 2
+("could not reach the package index") instead of claiming a missing wheel. The ``build`` job runs
+it for 3.12 and 3.14; ``--next`` adds 3.15 (the non-blocking weekly leg).
 
 Usage: check_wheel_availability.py [--next] [--python-version V ...] [--platform P ...]
 """
@@ -22,6 +26,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -45,40 +50,84 @@ PLATFORMS = (
 EXTRAS = ("server", "aws")
 
 
-def command(uv: str, version: str, platform: str) -> list[str]:
+_OFFLINE = ("network", "dns error", "error sending request", "failed to fetch", "connection")
+
+
+class Offline(Exception):
+    """The package index could not be reached."""
+
+
+def command(
+    uv: str,
+    version: str,
+    platform: str,
+    *,
+    constraints: Path | None = None,
+    only_binary: bool = True,
+) -> list[str]:
     """The ``uv pip compile`` invocation for one interpreter version and platform."""
-    cmd = [
-        uv,
-        "pip",
-        "compile",
-        "--quiet",
-        "--no-header",
-        "--only-binary",
-        ":all:",
-        "--python-version",
-        version,
-        "--python-platform",
-        platform,
-        "pyproject.toml",
-    ]
+    cmd = [uv, "pip", "compile", "--quiet", "--no-header", "--no-annotate"]
+    if only_binary:
+        cmd += ["--only-binary", ":all:"]
+    cmd += ["--python-version", version, "--python-platform", platform]
+    if constraints is not None:
+        cmd += ["-c", str(constraints)]
+    cmd.append("pyproject.toml")
     for extra in EXTRAS:
         cmd += ["--extra", extra]
     return cmd
 
 
-def check_one(uv: str, version: str, platform: str) -> str | None:
-    """A problem description for one pair, or None when every dependency has a wheel."""
-    done = subprocess.run(  # noqa: S603 - fixed argv built above
-        command(uv, version, platform),
+def export_constraints(uv: str, target: Path) -> None:
+    """Write the locked runtime versions (every extra, no dev group) as a constraints file."""
+    done = subprocess.run(  # noqa: S603 - fixed argv
+        [
+            uv,
+            "export",
+            "--frozen",
+            "--no-dev",
+            "--all-extras",
+            "--no-emit-project",
+            "--no-hashes",
+            "--output-file",
+            str(target),
+        ],
         cwd=ROOT,
         capture_output=True,
         encoding="utf-8",
         check=False,
     )
+    if done.returncode != 0:
+        raise SystemExit(f"check_wheel_availability: uv export failed: {done.stderr.strip()[:300]}")
+
+
+def _compile(cmd: list[str]) -> tuple[bool, str]:
+    done = subprocess.run(  # noqa: S603 - argv built by command()
+        cmd, cwd=ROOT, capture_output=True, encoding="utf-8", check=False
+    )
     if done.returncode == 0:
-        return None
-    detail = " ".join(done.stderr.split())[:400]
-    return f"python {version} on {platform}: {detail}"
+        return True, done.stdout
+    detail = " ".join(done.stderr.split())
+    if any(marker in detail.lower() for marker in _OFFLINE):
+        raise Offline(detail[:300])
+    return False, detail[:400]
+
+
+def check_one(uv: str, version: str, platform: str, constraints: Path | None = None) -> str | None:
+    """A problem description for one pair, or None when every dependency has a wheel."""
+    where = f"python {version} on {platform}"
+    if constraints is not None:
+        ok, out = _compile(command(uv, version, platform, constraints=constraints))
+        if not ok:
+            return f"{where}, locked versions: {out}"
+    ok, binary = _compile(command(uv, version, platform))
+    if not ok:
+        return f"{where}, newest releases: {binary}"
+    ok, anything = _compile(command(uv, version, platform, only_binary=False))
+    if ok and anything != binary:
+        differing = sorted(set(anything.splitlines()) ^ set(binary.splitlines()))
+        return f"{where}: the newest release of a dependency has no wheel: {differing[:4]}"
+    return None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -87,6 +136,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--next", action="store_true", help=f"also check {NEXT_VERSION}")
     parser.add_argument("--python-version", action="append", help="override the versions")
     parser.add_argument("--platform", action="append", help="override the platforms")
+    parser.add_argument("--no-lock", action="store_true", help="skip the locked-versions leg")
     args = parser.parse_args(argv)
     uv = shutil.which("uv")
     if uv is None:
@@ -97,8 +147,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         versions += (NEXT_VERSION,)
     platforms = tuple(args.platform or PLATFORMS)
     pairs = [(v, p) for v in versions for p in platforms]
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(lambda pair: check_one(uv, *pair), pairs))
+    with tempfile.TemporaryDirectory() as folder:
+        constraints: Path | None = None
+        if not args.no_lock:
+            constraints = Path(folder) / "locked.txt"
+            export_constraints(uv, constraints)
+        try:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                results = list(
+                    pool.map(lambda pair: check_one(uv, pair[0], pair[1], constraints), pairs)
+                )
+        except Offline as exc:
+            print(
+                f"check_wheel_availability: could not reach the package index: {exc}",
+                file=sys.stderr,
+            )
+            return 2
     problems = [r for r in results if r]
     for problem in problems:
         print(f"NO WHEEL: {problem}")

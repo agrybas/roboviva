@@ -273,11 +273,19 @@ class TestWheelAvailability:
     def test_the_command_resolves_wheels_only_with_every_extra(self) -> None:
         cmd = availability.command("uv", "3.14", "aarch64-manylinux_2_34")
         assert cmd[:3] == ["uv", "pip", "compile"]
-        assert "--only-binary" in cmd
         assert cmd[cmd.index("--only-binary") + 1] == ":all:"
         assert cmd[cmd.index("--python-version") + 1] == "3.14"
         assert cmd[cmd.index("--python-platform") + 1] == "aarch64-manylinux_2_34"
         assert [cmd[i + 1] for i, c in enumerate(cmd) if c == "--extra"] == ["server", "aws"]
+        assert "-c" not in cmd
+
+    def test_the_locked_leg_constrains_to_the_lock_and_the_sdist_leg_drops_only_binary(
+        self, tmp_path: Path
+    ) -> None:
+        locked = availability.command("uv", "3.12", "x", constraints=tmp_path / "locked.txt")
+        assert locked[locked.index("-c") + 1] == str(tmp_path / "locked.txt")
+        assert "--only-binary" in locked
+        assert "--only-binary" not in availability.command("uv", "3.12", "x", only_binary=False)
 
     def test_the_matrix_is_the_one_in_02_section_8_2(self) -> None:
         assert availability.PYTHON_VERSIONS == ("3.12", "3.14")
@@ -292,10 +300,47 @@ class TestWheelAvailability:
             "x86_64-manylinux_2_34",
         }
 
+    @staticmethod
+    def _scripted(monkeypatch: pytest.MonkeyPatch, replies: dict[str, tuple[bool, str]]) -> None:
+        def compile_(cmd: list[str]) -> tuple[bool, str]:
+            if "-c" in cmd:
+                return replies["locked"]
+            return replies["binary" if "--only-binary" in cmd else "anything"]
+
+        monkeypatch.setattr(availability, "_compile", compile_)
+
+    def test_every_leg_agreeing_passes(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        ok = (True, "pillow==13.0\n")
+        self._scripted(monkeypatch, {"locked": ok, "binary": ok, "anything": ok})
+        assert availability.check_one("uv", "3.14", "p", Path("c.txt")) is None
+
+    def test_a_locked_version_without_a_wheel_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        bad = (False, "no wheel for pillow==13.0")
+        ok = (True, "pillow==13.0\n")
+        self._scripted(monkeypatch, {"locked": bad, "binary": ok, "anything": ok})
+        problem = availability.check_one("uv", "3.14", "p", Path("c.txt"))
+        assert problem is not None
+        assert "locked versions" in problem
+
+    def test_a_newest_release_that_is_sdist_only_is_not_hidden_by_only_binary(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ok = (True, "dep==1.0\n")
+        newer = (True, "dep==2.0\n")  # without --only-binary the resolver picks the sdist-only 2.0
+        self._scripted(monkeypatch, {"locked": ok, "binary": ok, "anything": newer})
+        problem = availability.check_one("uv", "3.14", "p", Path("c.txt"))
+        assert problem is not None
+        assert "no wheel" in problem
+        assert "dep==2.0" in problem
+
     def test_a_failed_resolution_is_reported_and_fails_the_run(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        def fake(uv: str, version: str, platform: str) -> str | None:
+        monkeypatch.setattr(availability, "export_constraints", lambda uv, target: None)
+
+        def fake(
+            uv: str, version: str, platform: str, constraints: Path | None = None
+        ) -> str | None:
             return "no wheel for pillow" if platform == "x86_64-apple-darwin" else None
 
         monkeypatch.setattr(availability, "check_one", fake)
@@ -304,3 +349,16 @@ class TestWheelAvailability:
         monkeypatch.setattr(availability, "check_one", lambda *_: None)
         assert availability.main(["--next"]) == 0
         assert "21 interpreter/platform pairs" in capsys.readouterr().out
+
+    def test_no_network_is_not_reported_as_a_missing_wheel(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.setattr(availability, "export_constraints", lambda uv, target: None)
+
+        def offline(*_: object) -> str | None:
+            raise availability.Offline("dns error: failed to lookup address")
+
+        monkeypatch.setattr(availability, "check_one", offline)
+        assert availability.main(["--python-version", "3.14", "--platform", "p"]) == 2
+        err = capsys.readouterr().err
+        assert "could not reach the package index" in err
