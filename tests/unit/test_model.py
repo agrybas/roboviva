@@ -175,7 +175,7 @@ def test_route_id_is_required() -> None:
 
 def test_route_fields_are_keyword_only() -> None:
     with pytest.raises(TypeError):
-        Route([], 10.0, 123)  # type: ignore[misc,arg-type]
+        Route([], 10.0, 123)  # type: ignore[call-arg,arg-type]
 
 
 def test_entry_str() -> None:

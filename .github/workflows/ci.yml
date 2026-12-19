@@ -211,7 +211,9 @@ jobs:
         if: matrix.subset != ''
         env:
           SUBSET: ${{ matrix.subset }}
-        run: uv run pytest -q $SUBSET
+        run: |
+          read -ra paths <<< "$SUBSET"
+          uv run pytest -q "${paths[@]}"
 
   harness-new:
     runs-on: ubuntu-24.04
