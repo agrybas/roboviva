@@ -81,6 +81,9 @@ class TestExpressions:
             ("LicenseRef-Proprietary", False),
             ("", False),
             ("MIT MIT", False),
+            ("MIT OR", False),
+            ("MIT AND", False),
+            ("(MIT", False),
         ],
     )
     def test_the_allow_list(self, expression: str, ok: bool) -> None:
@@ -100,6 +103,17 @@ class TestExpressions:
             ({"License": "Dual License", "Classifier": "License :: OSI Approved :: BSD License"},
              "BSD-3-Clause"),
             ({"License": "Something proprietary"}, None),
+            ({"License": "BSD 4-Clause with advertising clause"}, None),
+            ({"License": "BSD-4-Clause"}, None),
+            ({"License": "BSD 3-Clause License"}, "BSD-3-Clause"),
+            # a classifier that does not map is never overruled by the free text
+            (
+                {
+                    "License": "MIT",
+                    "Classifier": "License :: OSI Approved :: GNU General Public License v2",
+                },
+                None,
+            ),
             ({}, None),
         ],
     )  # fmt: skip
@@ -148,6 +162,44 @@ class TestPackages:
         assert "pydantic-core: expected in the resolved runtime set but missing from uv.lock" in (
             problems
         )
+
+    def test_an_unnamed_base_dependency_fails(self) -> None:
+        lock = _lock([*_GOOD, "newdep"])
+        metadata = _metadata_of({"newdep": _meta(License_Expression="MIT")})
+        (problem,) = licences.check_packages(lock, metadata)[0]
+        assert problem.startswith("newdep: a new base dependency")
+
+    def test_a_dependencys_extras_are_followed(self) -> None:
+        lock = {
+            "package": [
+                {
+                    "name": "roboviva",
+                    "source": {"editable": "."},
+                    "dependencies": [{"name": "a", "extra": ["fast"]}],
+                },
+                {"name": "a", "optional-dependencies": {"fast": [{"name": "b"}]}},
+                {"name": "b"},
+            ]
+        }
+        assert licences.runtime_closure(lock) == {"a": "base", "b": "base"}
+
+    def test_a_package_only_a_marker_reaches_is_a_note_when_it_is_not_installed(self) -> None:
+        marker = {"name": "colorama", "marker": "sys_platform == 'win32'"}
+        lock = {
+            "package": [
+                {
+                    "name": "roboviva",
+                    "source": {"editable": "."},
+                    "dependencies": [{"name": n} for n in _GOOD] + [marker],
+                },
+                *({"name": n} for n in _GOOD),
+                {"name": "colorama"},
+            ]
+        }
+        problems, notes = licences.check_packages(lock, _metadata_of(), require_installed=True)
+        assert any("colorama" in p and "new base dependency" in p for p in problems)
+        assert "colorama: not installed here (a platform marker), not checked" in notes
+        assert not any("not installed, so" in p for p in problems)
 
     def test_an_unreadable_licence_fails(self) -> None:
         metadata = _metadata_of({"reportlab": _meta(Name="reportlab")})

@@ -38,4 +38,6 @@ PSF-2.0 in CI.
   typing-extensions (PSF-2.0), python-dotenv (BSD-3-Clause), truststore (MIT).
 
 Optional extras: roboviva[server] adds fastapi (MIT), starlette (BSD-3-Clause), uvicorn
-(BSD-3-Clause) and h11 (MIT); roboviva[aws] adds boto3 and botocore (Apache-2.0).
+(BSD-3-Clause) and h11 (MIT); roboviva[aws] adds boto3 and botocore (Apache-2.0). Each extra
+also brings its own dependencies (for example anyio, click and idna, or jmespath, s3transfer and
+urllib3), all on the allow-list above.

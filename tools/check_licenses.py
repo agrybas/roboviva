@@ -115,6 +115,10 @@ _ALIASES: Mapping[str, str] = {
     "historical permission notice and disclaimer (hpnd)": "HPND",
 }
 _CLASSIFIER = "License :: OSI Approved :: "
+# "BSD license", "BSD 3-Clause license" and so on; never the 4-clause (advertising) form
+_BSD_TEXT = re.compile(
+    r"^bsd(?!.*(?:4|four|advertis))(?:[ -]*[23][ -]clause)?(?: licen[cs]e)?$", re.I
+)
 
 
 def _spdx(token: str) -> str | None:
@@ -124,9 +128,11 @@ def _spdx(token: str) -> str | None:
 def licence_expression(metadata: PackageMetadata) -> str | None:
     """The package's licence as an SPDX expression, or None when it cannot be read.
 
-    ``License-Expression`` wins; otherwise every ``License ::`` classifier must map to an id
-    (joined with AND, the stricter reading of a dual licence), otherwise the free ``License``
-    text, matched on its first line (so a long BSD text still reads as ``BSD``).
+    ``License-Expression`` wins. Otherwise every ``License ::`` classifier must map to an id (joined
+    with AND, the stricter reading of a dual licence); one that does not map makes the licence
+    unreadable, and the free text is never consulted to overrule it. Without classifiers the free
+    ``License`` text must be one of the known names or a 2- or 3-clause BSD text. Anything else is
+    None, which the gate reports as a problem: the reading fails closed.
     """
     expression = metadata.get("License-Expression")
     if expression:
@@ -136,13 +142,15 @@ def licence_expression(metadata: PackageMetadata) -> str | None:
         for c in metadata.get_all("Classifier") or []
         if c.startswith(_CLASSIFIER)
     ]
-    ids = [_spdx(c) for c in classifiers]
-    if classifiers and all(ids):
-        return " AND ".join(dict.fromkeys(i for i in ids if i))
+    if classifiers:
+        ids = [_spdx(c) for c in classifiers]
+        if all(ids):
+            return " AND ".join(dict.fromkeys(i for i in ids if i))
+        return None
     text = str(metadata.get("License") or "").strip()
     first = re.split(r"[\n(,;]", text, maxsplit=1)[0].strip()
     found = _spdx(first) or _spdx(text)
-    if found is None and first.lower().startswith("bsd"):
+    if found is None and _BSD_TEXT.match(first):
         found = "BSD-3-Clause"
     return found
 
@@ -158,14 +166,15 @@ def accepts(expression: str, allowed: frozenset[str]) -> bool:
     def take() -> str:
         nonlocal position
         position += 1
-        return tokens[position - 1]
+        return tokens[position - 1] if position <= len(tokens) else ""
 
     def atom() -> bool:
         if peek() == "(":
             take()
             value = disjunction()
-            if peek() == ")":
-                take()
+            if peek() != ")":
+                return False  # unbalanced
+            take()
             return value
         token = take()
         return token.removesuffix("+") in allowed
@@ -190,26 +199,44 @@ def accepts(expression: str, allowed: frozenset[str]) -> bool:
     return result and position == len(tokens)
 
 
+def _closure(lock: Mapping[str, object]) -> tuple[dict[str, str], set[str]]:
+    """The runtime set as ``{name: "base" | extra}``, and the names only a marker reaches."""
+    packages = {p["name"]: p for p in lock["package"]}  # type: ignore[attr-defined]
+    root = next(p for p in packages.values() if p.get("source", {}).get("editable") == ".")
+    origin: dict[str, str] = {}
+    unconditional: set[str] = set()
+
+    def visit(edges: Sequence[Mapping[str, object]], where: str, *, conditional: bool) -> None:
+        for edge in edges:
+            name = str(edge["name"])
+            marked = conditional or "marker" in edge
+            if not marked:
+                unconditional.add(name)
+            package = packages[name]
+            # a dependency's own extras pull in the optional dependencies it names
+            for extra in edge.get("extra", []):  # type: ignore[attr-defined]
+                visit(
+                    package.get("optional-dependencies", {}).get(extra, []),
+                    where,
+                    conditional=marked,
+                )
+            if name in origin:
+                continue
+            origin[name] = where
+            visit(package.get("dependencies", []), where, conditional=marked)
+
+    visit(root.get("dependencies", []), "base", conditional=False)
+    for extra, deps in sorted(root.get("optional-dependencies", {}).items()):
+        visit(deps, extra, conditional=False)
+    return origin, set(origin) - unconditional
+
+
 def runtime_closure(lock: Mapping[str, object]) -> dict[str, str]:
     """Every package the project ships with, as ``{name: "base" | extra name}``.
 
     Dependency markers are ignored, so the set is a superset of what any one platform installs.
     """
-    packages = {p["name"]: p for p in lock["package"]}  # type: ignore[attr-defined]
-    root = next(p for p in packages.values() if p.get("source", {}).get("editable") == ".")
-    origin: dict[str, str] = {}
-
-    def visit(names: Sequence[str], where: str) -> None:
-        for name in names:
-            if name in origin:
-                continue
-            origin[name] = where
-            visit([d["name"] for d in packages[name].get("dependencies", [])], where)
-
-    visit([d["name"] for d in root.get("dependencies", [])], "base")
-    for extra, deps in sorted(root.get("optional-dependencies", {}).items()):
-        visit([d["name"] for d in deps], extra)
-    return origin
+    return _closure(lock)[0]
 
 
 def _installed_metadata(name: str) -> PackageMetadata | None:
@@ -226,7 +253,7 @@ def check_packages(
     require_installed: bool = False,
 ) -> tuple[list[str], list[str]]:
     """Return ``(problems, notes)`` for the runtime closure of ``lock``."""
-    origin = runtime_closure(lock)
+    origin, marked = _closure(lock)
     problems: list[str] = []
     notes: list[str] = []
     problems += [
@@ -234,11 +261,18 @@ def check_packages(
         for name in sorted(EXPECTED_BASE)
         if origin.get(name) != "base"
     ]
+    problems += [
+        f"{name}: a new base dependency; name it in 02 section 8.2 and EXPECTED_BASE"
+        for name, where in sorted(origin.items())
+        if where == "base" and name not in EXPECTED_BASE
+    ]
     for name, where in sorted(origin.items()):
         expected = EXPECTED_BASE.get(name) or EXPECTED_EXTRAS.get(name)
         metadata = metadata_of(name)
         if metadata is None:
-            if require_installed:
+            if name in marked:
+                notes.append(f"{name}: not installed here (a platform marker), not checked")
+            elif require_installed:
                 problems.append(f"{name}: not installed, so its licence cannot be read")
             else:
                 notes.append(f"{name}: not installed here, checked by name only")
@@ -305,7 +339,9 @@ def check_wheel(wheel: Path) -> list[str]:
             "",
         )
     allowed = PACKAGE_ALLOWED | FONT_ALLOWED
-    if "OFL-1.1" not in expression or not accepts(expression, allowed | {"AGPL-3.0-or-later"}):
+    tokens = expression.split()
+    covers = "OFL-1.1" in tokens and "AGPL-3.0-or-later" in tokens
+    if not covers or not accepts(expression, allowed | {"AGPL-3.0-or-later"}):
         problems.append(f"wheel License-Expression {expression!r} must cover the code and OFL-1.1")
     return problems
 
