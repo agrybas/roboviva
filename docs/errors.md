@@ -60,7 +60,7 @@ The wording belongs to the core. The examples below are exact, with the values f
 | Timeouts or the time budget | `ridewithgps.com did not respond in time (3 tries); try again later` |
 | TLS failure | `secure connection to ridewithgps.com failed (certificate problem); see "Network errors" in the README` |
 | Render failure | `could not make the PDF for route 54079314; please report this route number` |
-| Bad environment | `ROBOVIVA_HTTP_TIMEOUT must be a number of seconds, got 'fast'; ROBOVIVA_CACHE must be 1/0/yes/no/true/false/on/off, got 'maybe'` |
+| Bad environment | `ROBOVIVA_HTTP_TIMEOUT must be a number of seconds, got 'fast'; ROBOVIVA_HTTP_ATTEMPTS must be a whole number from 1 to 10, got 'many'` (every problem on one line; the command line adds its own settings, such as `ROBOVIVA_CACHE`, to the same line) |
 
 An unknown format or template names what is available: `unknown template 'x'; available: classic`.
 A source that is echoed in a message is shortened and made printable (`roboviva.errors.safe_echo`).

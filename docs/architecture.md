@@ -104,6 +104,15 @@ attached to the sheet but excluded from the dump, so a round trip needs them re-
 field is `Markup`, validated on construction. Rider text is escaped first and given emphasis second
 (`sheet/markup.py`), so rider text can never introduce a tag.
 
+## Scripts the fonts do not cover
+
+The renderer bundles Liberation Sans (Latin, Greek, Cyrillic, and Hebrew by accident of its
+coverage) and a small symbol font, and never uses fonts installed on the machine. A character
+outside that coverage (Chinese, Japanese, Korean, Arabic, Thai, the Indic scripts and so on) is
+drawn as U+FFFD, the replacement character, so the PDF never shows a blank or a missing-glyph box
+and its text layer stays honest. The Latin words of a route name or description around such
+characters still print. A future template may bundle further fonts.
+
 ## Packaging
 
 The wheel holds the code, four Liberation Sans faces, a five-glyph symbol font, `SHA256SUMS`, the

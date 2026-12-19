@@ -23,7 +23,7 @@ Rows C1-C12 are decisions local to this document; D-numbers cite the cross-cutti
 | C11 | **Template layer** (H5, brief Goal 4): `roboviva.templates` supplies typography, colours, page layout, density, labels and the target medium as a typed pydantic `Template`; exactly one built-in template, `classic`, FIXED; `build_sheet(route, template)` consumes it; `Request.template` exists but transports do not accept it on this branch | Presentation is separated from content; `classic` reproduces the pinned CueSheet exactly; adding formats later is non-breaking. |
 | C13 | **Python versions (H9):** library floor `requires-python = ">=3.12"`; deployments (HTTP image, Lambda managed `python3.14` arm64), determinism and the dev `.python-version` are pinned to an exact **3.14.x**; CI runs 3.12 (mandatory floor leg) and 3.14 (pin) on every pull request plus a weekly non-blocking 3.15 "next" leg that tracks the move-to-3.15 trigger (section 1.7); no language feature above 3.12 in library code unless guarded | The floor keeps riders on Ubuntu 24.04 and similar; the 3.12 leg catches pydantic forward-reference and UTF-8-default differences that 3.14+/3.15 hide. |
 | C14 | **Lazy imports (H10):** manual mechanisms stay wherever correctness or the `--help` gate depends on them on 3.12; module-level `__lazy_modules__` (PEP 810, regular `import` syntax, inert before 3.15) is an additional optimisation that takes effect on 3.15 only, so it becomes active in deployments when the pin moves to 3.15 (section 1.7, section 8.4) | One source tree for the whole range; no `lazy import` keyword. |
-| C12 | **Fonts: Liberation Sans only** (Latin, Greek, Cyrillic) plus the five-glyph symbol font (H6) | Smaller wheel, simpler renderer; scripts outside Liberation's coverage draw U+FFFD. |
+| C12 | **Fonts: Liberation Sans only** (Latin, Greek, Cyrillic) plus the five-glyph symbol font (H6; the two added outlines are **pending owner confirmation**) | Smaller wheel, simpler renderer; scripts outside Liberation's coverage draw U+FFFD. |
 
 
 ---------------------------------------------------------------------------------------------------
@@ -103,7 +103,7 @@ src/roboviva/
   sheet/                 Route + Template -> CueSheet (rows + markup + geometry; no style constants)
     model.py             CueSheet, PageSpec, FontSpec, HeaderSpec, FooterSpec, TableSpec, ColumnSpec,
                          HeadRow, CueRow, Markup (validated alias)
-    markup.py            escape_user_text, format_emphasis, paragraph_markup, instruction_markup
+    markup.py            escape_user_text, format_emphasis, render_markup, paragraph_markup, instruction_markup, and the combinators (bold, italic, colored, join) the builder composes cells with
     rows.py              build_row(entry, template)
     builder.py           build_sheet(route, template=CLASSIC) -> CueSheet
   renderers/
@@ -111,12 +111,12 @@ src/roboviva/
     registry.py          RendererRegistry (static spec table + register(); medium name -> Renderer; no entry points)
     pdf/
       __init__.py        PdfRenderer: the class and its ClassVars (name, content_type, extension, revision) only; imports no ReportLab at module
-                         level, so obtaining the renderer on a cache hit costs nothing; render() imports `_engine` on first call (a manual, performance-only deferral, section 8.4)
-      _engine.py         the ReportLab-importing core: render(sheet) -> bytes (module-level reportlab imports allowed in this package except __init__)
+                         level, so obtaining the renderer on a cache hit costs nothing; render() imports `engine` on first call (a manual, performance-only deferral, section 8.4)
+      engine.py          the ReportLab-importing core: render(sheet) -> bytes, and prepare() (module-level reportlab imports allowed in this package except __init__);
+                         it also holds the BaseDocTemplate, the N Frames, the numbered canvas, the header/footer drawing and the Table build
       fonts.py           lazy, locked font registration; logical family -> Liberation Sans faces; coverage table
       markup.py          cue-sheet markup -> ReportLab Paragraph markup (glyph rewriting, uncovered-character replacement,
                          control-char sanitising)
-      document.py        BaseDocTemplate, N Frames, numbered canvas, header/footer drawing, Table build
       assets/fonts/      Liberation Sans x4, RobovivaSymbols.ttf, licenses/*
   stores/
     keys.py              artifact_key(), validate_key()
@@ -125,7 +125,7 @@ src/roboviva/
                          filesystem store (CLI --cache and the HTTP service default; no adapters/fs_store.py)
   net/
     __init__.py          default_http_client(settings) -> HttpClient   (the single subprocess/test seam, looked up at call time)
-    urllib_client.py     UrllibHttpClient  (urllib/ssl/truststore imported lazily inside .get)
+    urllib_client.py     UrllibHttpClient  (urllib.request, ssl and http.client imported at module level, which only default_http_client imports; truststore and the SSL context on the first https request)
   adapters/              adapter packages (specified in 03, 04, 05):
     __init__.py          EMPTY (never imports an adapter)
     cli/   aws_lambda.py   http/…   v1.py   s3_store.py
@@ -397,7 +397,7 @@ Semantics:
 * `timeout` is per socket operation as in legacy. There is **no per-attempt `6 x timeout` cap** and **no `deadline` parameter anywhere** (a deadline derived from Lambda's remaining time would make Lambda answer differently from HTTP). The slow-drip defence is the total budget: `total_timeout` (default 20 s, `ROBOVIVA_HTTP_TOTAL_TIMEOUT`) is enforced in the client's body-read loop and, across attempts, in `get_with_retries`, which passes each attempt `min(total_timeout, remaining)` and stops retrying when the budget is spent (-> `upstream_unreachable`, reason `budget`). Lambda's 29 s timeout exceeds the 20 s budget plus render time.
 * Retries are **not** the client's job (provider-level; section 4.3) so scripted tests see each attempt.
 * `If-None-Match` is preserved across the http->https 301 (stdlib `urllib` copies request headers on redirect) ; `tests/unit` pins this against a local two-server redirect fixture.
-* TLS: the default client builds `truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)` (OS trust store; import inside `get`). Even with the `http://` URL kept by H1, RWGPS 301s to https, so roots matter today (uv-managed and python.org macOS Pythons are the known failure; nightly canary above).
+* TLS: the default client builds `truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)` (OS trust store; built on the first https request, not at import). Even with the `http://` URL kept by H1, RWGPS 301s to https, so roots matter today (uv-managed and python.org macOS Pythons are the known failure; nightly canary above).
 * Selecting the client: `roboviva.net.default_http_client(settings) -> HttpClient`. `Services.from_env` calls it **by attribute at call time** (`roboviva.net.default_http_client(...)`, never a `from ... import` binding), so a subprocess `sitecustomize` shim replaces that one attribute. It is the sole test seam; there is no other production hook.
 
 Default implementation: `roboviva.net.urllib_client.UrllibHttpClient` (stdlib `urllib.request` with a custom `HTTPRedirectHandler`
@@ -623,7 +623,7 @@ def paragraph_markup(text: str) -> Markup:       # == harness op paragraph_marku
 def instruction_markup(instruction: str, modifier: str) -> Markup: ...
 ```
 * `escape_user_text` returns the legacy intermediate alphabet, a distinct type `Escaped` (a `NewType` over `str`), not markup: rider text and escaped text cannot be mixed up, and only `sheet/markup.py` may mint an `Escaped`: no other module may name it at all (a source scan, which also catches aliased imports and `getattr` strings), the other sheet modules may not use `cast`, `Any` or `type: ignore` (an AST test), and mypy runs the builder and the rows with `disallow_any_expr`, so an expression of implicit `Any` (for example `json.loads`) cannot be passed where an `Escaped` belongs. It does: `&`→`&amp;`, `<`→`&lt;`, `>`→`⇒`, everything else the contract lists (backslash, `_ $ # | % { }`) literal, U+200B preserved; ASCII whitespace runs collapse to one space **once, at the end** (in `render_markup`; legacy formatted the uncollapsed text, and collapsing earlier changes which `*` the emphasis rules see; do **not** use `str.split()`, it collapses NBSP).
-* `render_markup`: the last pass maps the `Escaped` alphabet to markup. It recognises a closed set of constructs and raises on anything else, so the output can only contain the contract's tag subset; combinators (`bold`, `italic`, `colored`, `join`) compose cells from `Escaped` parts and render once. A `*` that follows a backslash never opens emphasis (a guard that keeps the legacy `\\emph{` garbage out of the output; see KNOWN_DIVERGENCES).
+* `render_markup`: the last pass maps the `Escaped` alphabet to markup. It recognises a closed set of constructs and raises on anything else, so the output can only contain the contract's tag subset; combinators (`bold`, `italic`, `colored`, `join`) compose cells from `Escaped` parts and render once. A `*` that follows a backslash never opens emphasis (a guard that keeps the legacy `\\emph{` garbage out of the output; **pending owner decision**, see KNOWN_DIVERGENCES).
 * `format_emphasis`: port of `_format` (two passes, `**`→`<b>`, `*`→`<i>`, unescape `\*`/`\_`), with the harness `markup/emphasis.json` as oracle.
   **Porting risk**: legacy `_format` operates on *LaTeX-escaped* text, so its `\\.` regex alternatives interact with `\textbackslash `. Recommended method: first port faithfully using the same intermediate alphabet (escape to legacy fragments, run the two regex passes emitting `\textbf{}`/`\emph{}`, then map to markup in a final trivial pass), get all `emphasis.json`/`escape.json` cases green, and only then consider simplifying. Never "clean up" this function without the corpus.
 * `instruction_markup`: climbs C1-C5/CHC/SUMMIT → `<glyph name="mountain"/><br/><b>{1..5|HC|End}</b>`; DANGER → `<glyph name="danger"/>`; FIRST_AID → `<glyph name="first-aid"/>`; else `<b>{escape(modifier)}{escape(instruction)}</b>`; empty → `""` (no empty `<b></b>`).
@@ -661,7 +661,7 @@ Renderers consume a `CueSheet` (including the template it carries) only; import-
 | Role | Font | Licence | Notes |
 |---|---|---|---|
 | Body (logical family "Helvetica"): Latin, Greek, Cyrillic | **Liberation Sans 2.1.x** Regular/Bold/Italic/BoldItalic, registered as one ReportLab font family | SIL OFL-1.1 | Metric-compatible with Helvetica/Arial, so the 21.6/162 pt column widths and wrapping stay faithful. Shipped **unmodified** (Reserved Font Name). About 1.6 MB for the four faces. |
-| Symbols | **RobovivaSymbols.ttf**: five glyphs, built by `tools/build_symbols_font.py` from **Noto Sans Symbols 2** v2.008: U+26A0 warning and U+271A cross are copied outlines; U+26F0 mountain, U+21D2 double arrow and U+FFFD replacement are our own outlines (Noto has no U+26F0, and neither it nor Liberation has U+21D2 or U+FFFD) | SIL OFL-1.1 as a whole file; the three own outlines are also CC0 1.0 | About 2.3 KB. `licenses/RobovivaSymbols-NOTICE.txt` states this. |
+| Symbols | **RobovivaSymbols.ttf**: five glyphs, built by `tools/build_symbols_font.py` from **Noto Sans Symbols 2** v2.008: U+26A0 warning and U+271A cross are copied outlines; U+26F0 mountain, U+21D2 double arrow and U+FFFD replacement are our own outlines (Noto has no U+26F0, and neither it nor Liberation has U+21D2 or U+FFFD) | SIL OFL-1.1 as a whole file; the three own outlines are also CC0 1.0 | About 2.3 KB. `licenses/RobovivaSymbols-NOTICE.txt` states this. Five glyphs instead of three is **pending owner confirmation**. |
 
   The renderer's family table maps the logical family `"Helvetica"` to the Liberation faces; a template naming a family the renderer does not know fails with `RenderFailed("font family 'X' is not available in the pdf renderer")`. Scripts outside Liberation's coverage (CJK, Hangul, Arabic, Thai, Indic; Liberation does cover Hebrew) render as U+FFFD; this is documented in `docs/` and the README, and a future template may bundle additional fonts (brief). The dev-only `fonttools` builds the symbol subset; the committed `.ttf` files and their licence texts are the artefacts (`license-files` ships them in the wheel).
 * `PdfRenderer.render` wraps any failure as `RenderFailed(detail=…)`; it never raises for user text.
@@ -1031,7 +1031,7 @@ All are AGPL-3.0 compatible (permissive; OFL fonts are separate aggregated works
 | `net/__init__` importing `urllib_client` inside `default_http_client`; `truststore` and the SSL context built on the first https request (`urllib_client` itself imports `urllib.request`, `ssl` and `http.client` at module level) | **Yes (gate)** | Forbidden on the help path and part of the test seam. |
 | Provider and renderer classes resolved from `"module:Class"` strings; `ProviderRegistry.default()` reading specs at call time | **Yes (design)** | Extension and test-shim mechanism, independent of laziness. |
 | `adapters/s3_store.py` importing `boto3` inside the bucket handle | **Yes (test)** | `import roboviva.adapters.s3_store` must not import boto3. |
-| `renderers/pdf/__init__.py` light with `render()` importing `_engine` | No (**performance only**, works on every version) | Obtaining the renderer must not load ReportLab on a cache hit. |
+| `renderers/pdf/__init__.py` light with `render()` importing `engine` | No (**performance only**, works on every version) | Obtaining the renderer must not load ReportLab on a cache hit. |
 
 **Where `__lazy_modules__` is declared (performance only; 3.15 deployments).**
 

@@ -588,6 +588,28 @@ class TestSidecarRollback:
         monkeypatch.undo()
         assert FileSystemBlobStore(root).get("fake/1.pdf") == b"X-bytes"
 
+    def test_put_does_not_roll_back_the_same_bytes_stored_again_with_new_metadata(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        FileSystemBlobStore(root).put("fake/1.pdf", b"bytes", content_type=_PDF, metadata=_meta(1))
+        self._commit_during(monkeypatch, root, after_reads=1, data=b"bytes")  # same digest, v2
+        FileSystemCache(root).put(
+            "fake/1.pdf", CacheEntry(validator="v1", stored_at=1.0, fingerprint="fp")
+        )
+        monkeypatch.undo()
+        entry = FileSystemCache(root).get("fake/1.pdf")
+        assert entry is not None
+        assert entry.validator == "v2"
+
+    def test_delete_of_an_entry_without_a_blob_does_not_remove_a_blob_committed_meanwhile(
+        self, root: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        FileSystemCache(root).put("fake/1.pdf", _ENTRY)  # an entry with no blob yet
+        self._commit_during(monkeypatch, root, after_reads=1, data=b"X-bytes")
+        assert FileSystemCache(root).delete("fake/1.pdf") is True
+        monkeypatch.undo()
+        assert FileSystemBlobStore(root).get("fake/1.pdf") == b"X-bytes"
+
     def test_without_a_race_put_and_delete_still_write(self, root: Path) -> None:
         _commit(root)
         cache = FileSystemCache(root)

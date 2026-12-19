@@ -225,10 +225,13 @@ def _entry_from(doc: Mapping[str, Any], metadata: Mapping[str, Any]) -> CacheEnt
         return None
 
 
-def _digest_of(doc: Mapping[str, Any] | None) -> object:
-    """The blob digest a sidecar names (None for no sidecar or no blob), to compare two reads."""
-    described = None if doc is None else _doc_blob(doc)
-    return None if described is None else described.get("sha256")
+def _blob_of(doc: Mapping[str, Any] | None) -> object:
+    """The blob description a sidecar holds (None for no sidecar or no blob), to compare two reads.
+
+    The whole description, not just the digest: a writer that stores the same bytes again with new
+    ``META_*`` metadata (a new upstream validator, an identical PDF) is a different blob commit.
+    """
+    return None if doc is None else _doc_blob(doc)
 
 
 def _dump(doc: Mapping[str, Any]) -> bytes:
@@ -326,9 +329,9 @@ class FileSystemCache:
         metadata = None if described is None else described.get("metadata")
         if isinstance(metadata, dict) and not _agrees(entry, metadata):
             return
-        digest = _digest_of(doc)
+        seen = _blob_of(doc)
         doc["entry"] = entry.model_dump(mode="json")
-        self._write_unless_superseded(meta, doc, digest)
+        self._write_unless_superseded(meta, doc, seen)
 
     def delete(self, key: str) -> bool:
         """Forget the entry (the blob stays); whether one existed."""
@@ -343,15 +346,16 @@ class FileSystemCache:
         metadata = None if described is None else described.get("metadata")
         existed = _entry_from(doc, metadata if isinstance(metadata, dict) else {}) is not None
         if existed:
+            seen = _blob_of(doc)
             if described is None:
-                self._fs.remove(meta)
+                if _blob_of(self._fs.read_doc(meta)) is None:  # still no blob: nothing to lose
+                    self._fs.remove(meta)
             else:
-                digest = _digest_of(doc)
                 doc["entry"] = None
-                self._write_unless_superseded(meta, doc, digest)
+                self._write_unless_superseded(meta, doc, seen)
         return existed
 
-    def _write_unless_superseded(self, meta: str, doc: dict[str, Any], digest: object) -> None:
+    def _write_unless_superseded(self, meta: str, doc: dict[str, Any], seen: object) -> None:
         """Write ``doc`` unless a blob writer moved the sidecar to another blob since it was read.
 
         ``put`` and ``delete`` read the sidecar, change its entry and write it back. A blob writer
@@ -360,7 +364,7 @@ class FileSystemCache:
         operation (a lock-free store cannot close it): the call is then ordered before the newer
         blob, whose own ``META_*`` metadata supplies the entry.
         """
-        if _digest_of(self._fs.read_doc(meta)) != digest:
+        if _blob_of(self._fs.read_doc(meta)) != seen:
             return
         self._fs.write(meta, _dump(doc))
 
