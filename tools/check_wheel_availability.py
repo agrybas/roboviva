@@ -8,21 +8,25 @@ only is a CI check, not a one-off observation. For every interpreter version V a
 tool resolves ``pyproject.toml`` with all extras three ways:
 
 * **locked**, wheels only, constrained to the versions in ``uv.lock`` (``uv export`` as ``-c``):
-  proves the set CI, the image and the Lambda zip really install has a wheel;
-* **newest**, wheels only, and **newest**, sdists allowed: if the two differ, the newest release
-  of some dependency is sdist-only and ``--only-binary`` silently backed off to an older one,
-  which is exactly the case where a rider's install would try a source build.
+  proves the set CI, the image and the Lambda zip really install has a wheel. **Always blocking.**
+* **newest**, wheels only, and **newest**, sdists allowed: if they fail or differ, the newest
+  release of some dependency is sdist-only (or has no wheel for the pair) and ``--only-binary``
+  backed off to an older one, which is where a rider's install would try a source build. This
+  depends on what PyPI shows today, not on the pull request, so it must not turn an unrelated pull
+  request red: ``--newest warn`` (the default) prints a warning annotation and exits 0,
+  ``--newest fail`` (the scheduled weekly job) fails, ``--newest skip`` leaves it out.
 
-It fails if any resolution fails or the two newest resolutions differ. With no network it exits 2
-("could not reach the package index") instead of claiming a missing wheel. The ``build`` job runs
-it for 3.12 and 3.14; ``--next`` adds 3.15 (the non-blocking weekly leg).
+With no network it exits 2 ("could not reach the package index") instead of claiming a missing
+wheel. The ``build`` job runs it for 3.12 and 3.14; ``--next`` adds 3.15 (the weekly leg).
 
-Usage: check_wheel_availability.py [--next] [--python-version V ...] [--platform P ...]
+Usage: check_wheel_availability.py [--newest warn|fail|skip] [--next] [--python-version V ...]
+                                   [--platform P ...]
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -113,21 +117,33 @@ def _compile(cmd: list[str]) -> tuple[bool, str]:
     return False, detail[:400]
 
 
-def check_one(uv: str, version: str, platform: str, constraints: Path | None = None) -> str | None:
-    """A problem description for one pair, or None when every dependency has a wheel."""
+def check_one(
+    uv: str,
+    version: str,
+    platform: str,
+    constraints: Path | None = None,
+    *,
+    newest: bool = True,
+) -> tuple[str | None, str | None]:
+    """``(blocking, advisory)`` problem descriptions for one pair; None when there is none.
+
+    The locked leg is blocking. The newest-release legs are advisory (see the module docstring).
+    """
     where = f"python {version} on {platform}"
     if constraints is not None:
         ok, out = _compile(command(uv, version, platform, constraints=constraints))
         if not ok:
-            return f"{where}, locked versions: {out}"
+            return f"{where}, locked versions: {out}", None
+    if not newest:
+        return None, None
     ok, binary = _compile(command(uv, version, platform))
     if not ok:
-        return f"{where}, newest releases: {binary}"
+        return None, f"{where}, newest releases: {binary}"
     ok, anything = _compile(command(uv, version, platform, only_binary=False))
     if ok and anything != binary:
         differing = sorted(set(anything.splitlines()) ^ set(binary.splitlines()))
-        return f"{where}: the newest release of a dependency has no wheel: {differing[:4]}"
-    return None
+        return None, f"{where}: the newest release of a dependency has no wheel: {differing[:4]}"
+    return None, None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -137,6 +153,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--python-version", action="append", help="override the versions")
     parser.add_argument("--platform", action="append", help="override the platforms")
     parser.add_argument("--no-lock", action="store_true", help="skip the locked-versions leg")
+    parser.add_argument(
+        "--newest",
+        choices=("warn", "fail", "skip"),
+        default="warn",
+        help="the newest-release legs: warn (default; exit 0), fail (scheduled) or skip",
+    )
     args = parser.parse_args(argv)
     uv = shutil.which("uv")
     if uv is None:
@@ -155,7 +177,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             with ThreadPoolExecutor(max_workers=4) as pool:
                 results = list(
-                    pool.map(lambda pair: check_one(uv, pair[0], pair[1], constraints), pairs)
+                    pool.map(
+                        lambda pair: check_one(
+                            uv, pair[0], pair[1], constraints, newest=args.newest != "skip"
+                        ),
+                        pairs,
+                    )
                 )
         except Offline as exc:
             print(
@@ -163,9 +190,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 2
-    problems = [r for r in results if r]
+    problems = [blocking for blocking, _ in results if blocking]
+    advisories = [advice for _, advice in results if advice]
+    if args.newest == "fail":
+        problems += advisories
     for problem in problems:
         print(f"NO WHEEL: {problem}")
+    if args.newest == "warn":
+        for advice in advisories:
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                print(f"::warning title=wheel availability::{advice}")
+            print(f"WARNING (not blocking; PyPI today, not this change): {advice}")
     if not problems:
         print(f"check_wheel_availability: ok ({len(pairs)} interpreter/platform pairs)")
     return 1 if problems else 0

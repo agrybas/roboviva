@@ -91,9 +91,9 @@ follow_imports = "skip"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# The builder and the rows compose markup from Escaped parts, and Escaped is only a NewType. An
-# expression of type Any (json.loads, a cast) would mint one for free, so these modules may have none.
-module = ["roboviva.sheet.builder", "roboviva.sheet.rows"]
+# Every sheet module but markup.py handles Escaped parts, and Escaped is only a NewType. An
+# expression of type Any (json.loads, a cast, getattr) would mint one for free, so none may have one.
+module = ["roboviva.sheet", "roboviva.sheet.model", "roboviva.sheet.builder", "roboviva.sheet.rows"]
 disallow_any_expr = true
 
 [[tool.mypy.overrides]]

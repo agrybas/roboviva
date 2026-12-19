@@ -287,7 +287,13 @@ class TestEscapedIsNotForgeable:
             config = tomllib.load(handle)
         overrides = config["tool"]["mypy"]["overrides"]
         (strict,) = [o for o in overrides if o.get("disallow_any_expr")]
-        assert set(strict["module"]) == {"roboviva.sheet.builder", "roboviva.sheet.rows"}
+        # every sheet module but markup.py, which is the one that mints Escaped
+        sheet_modules = {f"roboviva.sheet.{p.stem}" for p in (SRC / "sheet").glob("*.py")}
+        sheet_modules -= {"roboviva.sheet.markup"}
+        sheet_modules = {
+            m.replace("roboviva.sheet.__init__", "roboviva.sheet") for m in sheet_modules
+        }
+        assert set(strict["module"]) == sheet_modules
 
     def test_the_two_steps_run_inside_the_sheet_package_only(self) -> None:
         for name in ("format_emphasis", "render_markup"):

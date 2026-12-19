@@ -308,7 +308,9 @@ jobs:
       - name: Licence allow-list on the built wheel (fonts, licence texts, notices, expression)
         run: uv run python tools/check_licenses.py --wheel dist/roboviva-*.whl
       - name: Wheel availability (02 section 8.2; every dependency has a wheel on every target)
-        run: uv run python tools/check_wheel_availability.py
+        # the locked versions block; the newest-release legs only warn (they depend on what PyPI shows today,
+        # not on this pull request); the weekly scheduled job runs them with --newest fail (M28)
+        run: uv run python tools/check_wheel_availability.py --newest warn
       - name: Checksums
         run: cd dist && sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

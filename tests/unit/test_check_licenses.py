@@ -392,41 +392,98 @@ class TestWheelAvailability:
     def test_every_leg_agreeing_passes(self, monkeypatch: pytest.MonkeyPatch) -> None:
         ok = (True, "pillow==13.0\n")
         self._scripted(monkeypatch, {"locked": ok, "binary": ok, "anything": ok})
-        assert availability.check_one("uv", "3.14", "p", Path("c.txt")) is None
+        assert availability.check_one("uv", "3.14", "p", Path("c.txt")) == (None, None)
 
-    def test_a_locked_version_without_a_wheel_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_a_locked_version_without_a_wheel_is_blocking(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         bad = (False, "no wheel for pillow==13.0")
         ok = (True, "pillow==13.0\n")
         self._scripted(monkeypatch, {"locked": bad, "binary": ok, "anything": ok})
-        problem = availability.check_one("uv", "3.14", "p", Path("c.txt"))
-        assert problem is not None
-        assert "locked versions" in problem
+        blocking, advisory = availability.check_one("uv", "3.14", "p", Path("c.txt"))
+        assert blocking is not None
+        assert "locked versions" in blocking
+        assert advisory is None
 
-    def test_a_newest_release_that_is_sdist_only_is_not_hidden_by_only_binary(
+    def test_a_newest_release_that_is_sdist_only_is_advisory_not_blocking(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         ok = (True, "dep==1.0\n")
         newer = (True, "dep==2.0\n")  # without --only-binary the resolver picks the sdist-only 2.0
         self._scripted(monkeypatch, {"locked": ok, "binary": ok, "anything": newer})
-        problem = availability.check_one("uv", "3.14", "p", Path("c.txt"))
-        assert problem is not None
-        assert "no wheel" in problem
-        assert "dep==2.0" in problem
+        blocking, advisory = availability.check_one("uv", "3.14", "p", Path("c.txt"))
+        assert blocking is None
+        assert advisory is not None
+        assert "no wheel" in advisory
+        assert "dep==2.0" in advisory
 
-    def test_a_failed_resolution_is_reported_and_fails_the_run(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    def test_newest_releases_that_cannot_resolve_are_advisory_too(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ok = (True, "dep==1.0\n")
+        self._scripted(
+            monkeypatch, {"locked": ok, "binary": (False, "no wheel for dep"), "anything": ok}
+        )
+        blocking, advisory = availability.check_one("uv", "3.14", "p", Path("c.txt"))
+        assert blocking is None
+        assert advisory is not None
+        assert "newest releases" in advisory
+
+    def test_the_newest_legs_can_be_left_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        calls: list[list[str]] = []
+
+        def compile_(cmd: list[str]) -> tuple[bool, str]:
+            calls.append(cmd)
+            return True, "x==1\n"
+
+        monkeypatch.setattr(availability, "_compile", compile_)
+        availability.check_one("uv", "3.14", "p", Path("c.txt"), newest=False)
+        assert len(calls) == 1
+        assert "-c" in calls[0]
+
+    @staticmethod
+    def _fake_pairs(
+        monkeypatch: pytest.MonkeyPatch, blocking: str | None, advisory: str | None
     ) -> None:
         monkeypatch.setattr(availability, "export_constraints", lambda uv, target: None)
 
         def fake(
-            uv: str, version: str, platform: str, constraints: Path | None = None
-        ) -> str | None:
-            return "no wheel for pillow" if platform == "x86_64-apple-darwin" else None
+            uv: str,
+            version: str,
+            platform: str,
+            constraints: Path | None = None,
+            *,
+            newest: bool = True,
+        ) -> tuple[str | None, str | None]:
+            hit = platform == "x86_64-apple-darwin"
+            return (blocking if hit else None), (advisory if hit else None)
 
         monkeypatch.setattr(availability, "check_one", fake)
+
+    def test_a_blocking_problem_fails_the_run(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._fake_pairs(monkeypatch, "no wheel for pillow", None)
         assert availability.main(["--python-version", "3.14"]) == 1
         assert "NO WHEEL: no wheel for pillow" in capsys.readouterr().out
-        monkeypatch.setattr(availability, "check_one", lambda *_: None)
+
+    def test_an_advisory_warns_by_default_and_fails_only_under_newest_fail(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._fake_pairs(monkeypatch, None, "newest dep has no wheel")
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        assert availability.main(["--python-version", "3.14"]) == 0
+        out = capsys.readouterr().out
+        assert "::warning title=wheel availability::newest dep has no wheel" in out
+        assert "not blocking" in out
+        assert availability.main(["--python-version", "3.14", "--newest", "fail"]) == 1
+        assert "NO WHEEL: newest dep has no wheel" in capsys.readouterr().out
+
+    def test_every_pair_is_counted_when_all_is_well(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.setattr(availability, "export_constraints", lambda uv, target: None)
+        monkeypatch.setattr(availability, "check_one", lambda *_, **__: (None, None))
         assert availability.main(["--next"]) == 0
         assert "21 interpreter/platform pairs" in capsys.readouterr().out
 
@@ -435,10 +492,9 @@ class TestWheelAvailability:
     ) -> None:
         monkeypatch.setattr(availability, "export_constraints", lambda uv, target: None)
 
-        def offline(*_: object) -> str | None:
+        def offline(*_: object, **__: object) -> tuple[str | None, str | None]:
             raise availability.Offline("dns error: failed to lookup address")
 
         monkeypatch.setattr(availability, "check_one", offline)
         assert availability.main(["--python-version", "3.14", "--platform", "p"]) == 2
-        err = capsys.readouterr().err
-        assert "could not reach the package index" in err
+        assert "could not reach the package index" in capsys.readouterr().err
