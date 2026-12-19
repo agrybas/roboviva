@@ -67,6 +67,11 @@ EXPECTED_EXTRAS: Mapping[str, frozenset[str]] = {
     "botocore": frozenset({"Apache-2.0"}),
 }
 
+# Packages that only a platform marker reaches (a Windows-only runtime dependency, say). CI runs on
+# Linux and cannot install them, so their licence cannot be read there: each must be named here
+# with the licence it was reviewed under, and is then checked by name. Empty today.
+EXPECTED_MARKED: Mapping[str, frozenset[str]] = {}
+
 EXPECTED_FONT_FILES = frozenset(
     {
         "LiberationSans-Bold.ttf",
@@ -137,13 +142,14 @@ def licence_expression(metadata: PackageMetadata) -> str | None:
     expression = metadata.get("License-Expression")
     if expression:
         return str(expression).strip()
-    classifiers = [
-        c.removeprefix(_CLASSIFIER)
-        for c in metadata.get_all("Classifier") or []
-        if c.startswith(_CLASSIFIER)
-    ]
-    if classifiers:
-        ids = [_spdx(c) for c in classifiers]
+    declared = [c for c in metadata.get_all("Classifier") or [] if c.startswith("License ::")]
+    if declared:
+        # every licence classifier must be an OSI one that maps; any other (proprietary, "Other")
+        # makes the licence unreadable, and the free text never overrules it
+        ids = [
+            _spdx(c.removeprefix(_CLASSIFIER)) if c.startswith(_CLASSIFIER) else None
+            for c in declared
+        ]
         if all(ids):
             return " AND ".join(dict.fromkeys(i for i in ids if i))
         return None
@@ -271,7 +277,13 @@ def check_packages(
         metadata = metadata_of(name)
         if metadata is None:
             if name in marked:
-                notes.append(f"{name}: not installed here (a platform marker), not checked")
+                if name in EXPECTED_MARKED:
+                    notes.append(f"{name}: only a platform marker reaches it; checked by name")
+                else:
+                    problems.append(
+                        f"{name}: only a platform marker reaches it and it is not installed here; "
+                        "name it with its licence in EXPECTED_MARKED"
+                    )
             elif require_installed:
                 problems.append(f"{name}: not installed, so its licence cannot be read")
             else:
@@ -339,9 +351,12 @@ def check_wheel(wheel: Path) -> list[str]:
             "",
         )
     allowed = PACKAGE_ALLOWED | FONT_ALLOWED
-    tokens = expression.split()
-    covers = "OFL-1.1" in tokens and "AGPL-3.0-or-later" in tokens
-    if not covers or not accepts(expression, allowed | {"AGPL-3.0-or-later"}):
+    everything = allowed | {"AGPL-3.0-or-later"}
+    # both licences are mandatory: dropping either from the allowed set must make it fail
+    covers = not accepts(expression, everything - {"AGPL-3.0-or-later"}) and not accepts(
+        expression, everything - {"OFL-1.1"}
+    )
+    if not covers or not accepts(expression, everything):
         problems.append(f"wheel License-Expression {expression!r} must cover the code and OFL-1.1")
     return problems
 

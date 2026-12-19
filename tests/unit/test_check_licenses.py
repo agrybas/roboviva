@@ -4,6 +4,7 @@
 
 import importlib.util
 import tomllib
+import zipfile
 from collections.abc import Callable
 from email import message_from_string
 from email.message import Message
@@ -28,8 +29,11 @@ licences = _tool("check_licenses")
 availability = _tool("check_wheel_availability")
 
 
-def _meta(**fields: str) -> Message:
-    text = "".join(f"{key.replace('_', '-')}: {value}\n" for key, value in fields.items())
+def _meta(**fields: str | list[str]) -> Message:
+    text = ""
+    for key, value in fields.items():
+        for one in [value] if isinstance(value, str) else value:
+            text += f"{key.replace('_', '-')}: {one}\n"
     return message_from_string(text + "\n")
 
 
@@ -103,6 +107,17 @@ class TestExpressions:
             ({"License": "Dual License", "Classifier": "License :: OSI Approved :: BSD License"},
              "BSD-3-Clause"),
             ({"License": "Something proprietary"}, None),
+            ({"License": "MIT", "Classifier": "License :: Other/Proprietary License"}, None),
+            (
+                {
+                    "License": "MIT",
+                    "Classifier": [
+                        "License :: OSI Approved :: MIT License",
+                        "License :: Other/Proprietary License",
+                    ],
+                },
+                None,
+            ),
             ({"License": "BSD 4-Clause with advertising clause"}, None),
             ({"License": "BSD-4-Clause"}, None),
             ({"License": "BSD 3-Clause License"}, "BSD-3-Clause"),
@@ -117,7 +132,9 @@ class TestExpressions:
             ({}, None),
         ],
     )  # fmt: skip
-    def test_reading_the_metadata(self, fields: dict[str, str], expected: str | None) -> None:
+    def test_reading_the_metadata(
+        self, fields: dict[str, str | list[str]], expected: str | None
+    ) -> None:
         assert licences.licence_expression(_meta(**fields)) == expected
 
     def test_classifiers_are_anded_so_a_dual_licence_needs_both_allowed(self) -> None:
@@ -183,23 +200,49 @@ class TestPackages:
         }
         assert licences.runtime_closure(lock) == {"a": "base", "b": "base"}
 
-    def test_a_package_only_a_marker_reaches_is_a_note_when_it_is_not_installed(self) -> None:
-        marker = {"name": "colorama", "marker": "sys_platform == 'win32'"}
-        lock = {
-            "package": [
-                {
-                    "name": "roboviva",
-                    "source": {"editable": "."},
-                    "dependencies": [{"name": n} for n in _GOOD] + [marker],
-                },
-                *({"name": n} for n in _GOOD),
-                {"name": "colorama"},
-            ]
-        }
-        problems, notes = licences.check_packages(lock, _metadata_of(), require_installed=True)
-        assert any("colorama" in p and "new base dependency" in p for p in problems)
-        assert "colorama: not installed here (a platform marker), not checked" in notes
-        assert not any("not installed, so" in p for p in problems)
+    @staticmethod
+    def _marker_lock(where: str) -> dict[str, object]:
+        """A lock whose only unconditional runtime packages are the expected ones, plus ``gplwin``
+        that only a Windows marker reaches, as a base dependency or inside the ``server`` extra."""
+        marker = {"name": "gplwin", "marker": "sys_platform == 'win32'"}
+        root: dict[str, object] = {"name": "roboviva", "source": {"editable": "."}}
+        base = [{"name": n} for n in _GOOD]
+        if where == "base":
+            root["dependencies"] = [*base, marker]
+        else:
+            root["dependencies"] = base
+            root["optional-dependencies"] = {"server": [marker]}
+        return {"package": [root, *({"name": n} for n in _GOOD), {"name": "gplwin"}]}
+
+    @pytest.mark.parametrize("where", ["base", "server"])
+    def test_a_package_only_a_marker_reaches_is_not_skipped_when_it_is_not_installed(
+        self, where: str
+    ) -> None:
+        lock = self._marker_lock(where)
+        for required in (True, False):
+            problems, notes = licences.check_packages(
+                lock, _metadata_of(), require_installed=required
+            )
+            assert any("gplwin" in p and "EXPECTED_MARKED" in p for p in problems), (
+                where,
+                required,
+            )
+            assert not any("gplwin" in n for n in notes)
+
+    def test_a_marker_only_package_that_is_named_is_checked_by_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(licences, "EXPECTED_MARKED", {"gplwin": frozenset({"MIT"})})
+        problems, notes = licences.check_packages(
+            self._marker_lock("server"), _metadata_of(), require_installed=True
+        )
+        assert not any("gplwin" in p for p in problems)
+        assert "gplwin: only a platform marker reaches it; checked by name" in notes
+
+    def test_a_marker_only_package_that_is_installed_is_checked_on_its_licence(self) -> None:
+        metadata = _metadata_of({"gplwin": _meta(License_Expression="GPL-3.0-only")})
+        problems, _ = licences.check_packages(self._marker_lock("server"), metadata)
+        assert any("gplwin" in p and "not on the allow-list" in p for p in problems)
 
     def test_an_unreadable_licence_fails(self) -> None:
         metadata = _metadata_of({"reportlab": _meta(Name="reportlab")})
@@ -229,6 +272,43 @@ class TestPackages:
 
 def _reader(data: bytes) -> Callable[[], bytes]:
     return lambda: data
+
+
+class TestWheelExpression:
+    @staticmethod
+    def _problems(tmp_path: Path, expression: str) -> list[str]:
+        wheel = tmp_path / "x-0-py3-none-any.whl"
+        with zipfile.ZipFile(wheel, "w") as archive:
+            archive.writestr(
+                "x-0.dist-info/METADATA", f"Name: x\nLicense-Expression: {expression}\n"
+            )
+        return [p for p in licences.check_wheel(wheel) if "License-Expression" in p]
+
+    @pytest.mark.parametrize(
+        "expression",
+        [
+            "AGPL-3.0-or-later AND OFL-1.1",
+            "(AGPL-3.0-or-later AND OFL-1.1)",
+            "OFL-1.1 AND AGPL-3.0-or-later",
+        ],
+    )
+    def test_both_licences_are_accepted_in_any_spelling(
+        self, tmp_path: Path, expression: str
+    ) -> None:
+        assert self._problems(tmp_path, expression) == []
+
+    @pytest.mark.parametrize(
+        "expression",
+        [
+            "AGPL-3.0-or-later OR OFL-1.1",  # a scanner could choose one
+            "MIT AND OFL-1.1",  # the code's licence is missing
+            "AGPL-3.0-or-later",  # the fonts' licence is missing
+            "AGPL-3.0-or-later AND OFL-1.1 AND GPL-2.0-only",
+            "",
+        ],
+    )
+    def test_anything_else_is_a_problem(self, tmp_path: Path, expression: str) -> None:
+        assert len(self._problems(tmp_path, expression)) == 1
 
 
 class TestFonts:
