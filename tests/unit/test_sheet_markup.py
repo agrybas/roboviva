@@ -9,6 +9,7 @@ import ast
 import itertools
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -185,7 +186,8 @@ class TestAgainstLegacyFormat:
         assert paragraph_markup("x * *y* z") == "x * <i>y</i> z"
 
 
-SRC = Path(__file__).resolve().parents[2] / "src" / "roboviva"
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src" / "roboviva"
 
 
 def _call_names(source: str) -> list[str]:
@@ -208,8 +210,13 @@ def _escape_hatches(source: str) -> list[str]:
         named = node.id if isinstance(node, ast.Name) else getattr(node, "attr", None)
         if named == "Any":
             found.append("Any")
-    found += ["type: ignore"] * source.count("# type: ignore")
+    found += ["type: ignore"] * len(re.findall(r"#\s*type:\s*ignore", source))
     return found
+
+
+def _names_escaped(source: str) -> bool:
+    """Whether ``source`` mentions the name at all; any spelling of a forgery needs it."""
+    return "Escaped" in source
 
 
 class TestEscapedIsNotForgeable:
@@ -238,6 +245,8 @@ class TestEscapedIsNotForgeable:
         assert _escape_hatches("render_markup(cast(Any, x))") == ["cast", "Any"]
         assert _escape_hatches("import typing\nx = typing.cast(typing.Any, y)") == ["cast", "Any"]
         assert _escape_hatches("x = y  # type: ignore[assignment]") == ["type: ignore"]
+        assert _escape_hatches("x = y  #type:ignore") == ["type: ignore"]
+        assert _escape_hatches("x = y  #  type:  ignore") == ["type: ignore"]
         assert _escape_hatches("render_markup(escape_user_text(x))") == []
 
     def test_no_sheet_module_but_markup_has_a_typing_escape_hatch(self) -> None:
@@ -255,11 +264,30 @@ class TestEscapedIsNotForgeable:
     def test_escaped_is_not_exported(self) -> None:
         assert "Escaped" not in markup.__all__
 
-    def test_no_other_module_imports_it(self) -> None:
+    def test_no_other_module_names_it(self) -> None:
+        """Not an import, an alias, a ``getattr`` string or ``__call__``: the name at all."""
         for path in sorted(SRC.rglob("*.py")):
             if path.name == "markup.py" and path.parent.name == "sheet":
                 continue
-            assert "Escaped" not in path.read_text(encoding="utf-8"), path
+            assert not _names_escaped(path.read_text(encoding="utf-8")), path
+
+    def test_the_name_scan_sees_the_planted_forgeries(self) -> None:
+        planted = [
+            "from roboviva.sheet.markup import Escaped as E\nE(x)",
+            'getattr(m, "Escaped")(x)',
+            "m.Escaped.__call__(x)",
+            "vars(m)['Escaped'](x)",
+        ]
+        assert all(_names_escaped(source) for source in planted)
+        assert not _names_escaped("render_markup(escape_user_text(x))")
+
+    def test_the_builder_and_rows_may_hold_no_expression_of_type_any(self) -> None:
+        """``render_markup(json.loads(s))`` has no ``Any`` name; mypy's override catches it."""
+        with (ROOT / "pyproject.toml").open("rb") as handle:
+            config = tomllib.load(handle)
+        overrides = config["tool"]["mypy"]["overrides"]
+        (strict,) = [o for o in overrides if o.get("disallow_any_expr")]
+        assert set(strict["module"]) == {"roboviva.sheet.builder", "roboviva.sheet.rows"}
 
     def test_the_two_steps_run_inside_the_sheet_package_only(self) -> None:
         for name in ("format_emphasis", "render_markup"):
