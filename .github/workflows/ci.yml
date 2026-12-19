@@ -1,9 +1,16 @@
-# Core CI (architecture/07-build-ci-and-security.md section 2.3).  The core jobs are all here and all
-# in `ci-pass`: changes, lint, types, workflows-lint, repo-checks, layers, schemas, unit, build,
-# harness-new, harness-legacy, docs, supply-chain.
-# Not yet here (the adapter tracks add them with their code): cli-install-smoke, image, lambda-zip,
-# sam-lint.  harness.yml stays until oracle-image.yml lands (harness-legacy then pulls the image
-# instead of building it).
+# Core CI (architecture/07-build-ci-and-security.md section 2.3), adapted: it runs the WHOLE suite on
+# every push to every branch, so there is no `changes` job and no path filter, and nothing is skipped.
+# Jobs: lint, types, workflows-lint, docs, repo-checks, layers, schemas, unit, harness-new,
+# harness-legacy, supply-chain, ci-pass.  Not yet here (the adapter tracks add them with their code):
+# cli-install-smoke, image, lambda-zip, sam-lint.
+#
+# Triggers: `push` on any branch and `workflow_dispatch`; no `pull_request` (a push-on-every-branch
+# trigger already covers the branch of a same-repository pull request, and a second trigger would run
+# everything twice).  Concurrency is per commit and never cancels: every commit gets a complete result.
+#
+# No job builds or uploads a package.  The project is installed from the lockfile (`uv sync`, an
+# editable install in the harness venv).  tests/packaging/test_wheel.py builds a wheel inside the test
+# run to check its contents, size and licences; that is part of the suite, not a CI product.
 #
 # `ci-pass` is the only status a ruleset should require from this workflow.
 #
@@ -14,61 +21,24 @@
 name: ci
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
-    branches: [master, next-gen]
+    branches: ['**']
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # One group per commit: a re-run of the same commit queues behind itself, a newer commit never
+  # cancels an older one.
+  group: ci-${{ github.sha }}
+  cancel-in-progress: false
 
 env:
   UV_LOCKED: "1"  # every `uv sync` / `uv run` fails on a stale uv.lock
 
 jobs:
-  changes:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      src: ${{ steps.filter.outputs.src }}
-      harness: ${{ steps.filter.outputs.harness }}
-      legacy: ${{ steps.filter.outputs.legacy }}
-      workflows: ${{ steps.filter.outputs.workflows }}
-      deps: ${{ steps.filter.outputs.deps }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            src:
-              - 'src/**'
-              - 'tests/**'
-              - 'tools/**'
-              - 'pyproject.toml'
-              - 'uv.lock'
-              - '.python-version'
-            harness:
-              - 'harness/**'
-            legacy:
-              - 'legacy/**'
-            workflows:
-              - '.github/workflows/**'
-            deps:
-              - 'pyproject.toml'
-              - 'uv.lock'
-              - 'deploy/docker/**'
-
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -113,7 +83,7 @@ jobs:
       - name: actionlint
         run: uvx --from actionlint-py==1.7.12.25 actionlint
       - name: zizmor
-        run: uvx zizmor@1.33.1 --offline .github/workflows/ci.yml  # harness.yml is retired later, not audited
+        run: uvx zizmor@1.33.1 --offline .github/workflows/
 
   docs:
     # Runs on the runner's system Python 3 (the legacy checker is plain stdlib), not the pin.
@@ -132,7 +102,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0  # golden-guard diffs against the pull request base
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -148,30 +117,12 @@ jobs:
         run: uv run python tools/check_lazy_modules.py
       - name: Version equality (_version.py == pyproject.toml)
         run: uv run pytest tests/unit/test_version.py -q
-      - name: Golden guard
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: |
-          changed="$(git diff --name-only "$BASE_SHA"...HEAD -- harness/golden harness/corpus legacy)"
-          if [ -n "$changed" ] && ! echo "$LABELS" | jq -e 'index("golden regeneration")' > /dev/null; then
-            echo "These files are frozen without the 'golden regeneration' label:" >&2
-            echo "$changed" >&2
-            exit 1
-          fi
-      - name: Changelog (a change to src/** adds a line to CHANGELOG.md)
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: |
-          src="$(git diff --name-only "$BASE_SHA"...HEAD -- src)"
-          log="$(git diff --name-only "$BASE_SHA"...HEAD -- CHANGELOG.md)"
-          if [ -n "$src" ] && [ -z "$log" ] && ! echo "$LABELS" | jq -e 'index("no-changelog")' > /dev/null; then
-            echo "src/** changed without a CHANGELOG.md line (or the 'no-changelog' label)" >&2
-            exit 1
-          fi
+      - name: Wheel availability (02 section 8.2; every dependency has a wheel on every target)
+        # the locked versions block; the newest-release legs only warn (they depend on what PyPI shows today,
+        # not on this commit); the weekly scheduled job runs them with --newest fail (M28)
+        run: uv run python tools/check_wheel_availability.py --newest warn
+      # Pull-request-only checks of the design (golden guard, changelog line) are not run: they need the
+      # pull request's base and labels, and this workflow has no pull_request trigger.
 
   layers:
     runs-on: ubuntu-24.04
@@ -194,7 +145,6 @@ jobs:
         run: if [ "$PY" != pin ]; then echo "UV_PYTHON=$PY" >> "$GITHUB_ENV"; fi
       - run: uv sync --locked
       - run: uv run lint-imports --no-cache
-      - run: uv run pytest tests/packaging -q
 
   schemas:
     runs-on: ubuntu-24.04
@@ -215,6 +165,7 @@ jobs:
           uv run python tools/gen_schemas.py --check
 
   unit:
+    # The whole suite, tests/packaging included (its wheel build is internal to the tests).
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -255,73 +206,14 @@ jobs:
         run: uv run python -X warn_default_encoding -W error::EncodingWarning -m pytest -q
       - name: Tests with coverage, pin (Linux, full suite)
         if: matrix.python == 'pin' && matrix.subset == ''
-        run: uv run pytest -q --cov --cov-report=term-missing --cov-report=xml
+        run: uv run pytest -q --cov --cov-report=term-missing
       - name: Platform subset
         if: matrix.subset != ''
         env:
           SUBSET: ${{ matrix.subset }}
         run: uv run pytest -q $SUBSET
-      - name: Upload coverage
-        if: matrix.python == 'pin' && matrix.subset == ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-xml
-          path: coverage.xml
-
-  build:
-    # Build once on the pin; every later job consumes this artifact (no leg builds the project).
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - run: uv sync --locked
-      - name: Build the sdist and wheel
-        run: |
-          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" uv build --out-dir dist
-      - name: Wheel is byte-reproducible
-        run: |
-          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" uv build --wheel --out-dir dist-again
-          cmp dist/roboviva-*.whl dist-again/roboviva-*.whl
-      - name: Metadata and README render (twine check)
-        run: uv run twine check dist/*
-      - name: Wheel contents
-        run: |
-          python3 - <<'PY'
-          import glob, sys, zipfile
-          (wheel,) = glob.glob("dist/*.whl")
-          names = zipfile.ZipFile(wheel).namelist()
-          bad = [n for n in names if n.startswith(("legacy/", "tests/", "harness/")) or n.endswith(".pyc")]
-          if bad:
-              sys.exit(f"unexpected files in the wheel: {bad}")
-          if "roboviva/py.typed" not in names:
-              sys.exit("roboviva/py.typed is missing from the wheel")
-          print(f"{wheel}: {len(names)} entries ok")
-          PY
-      - name: Wheel size (fixed 4 MB ceiling, D41)
-        run: python3 tools/check_wheel_size.py dist/roboviva-*.whl
-      - name: Licence allow-list on the built wheel (fonts, licence texts, notices, expression)
-        run: uv run python tools/check_licenses.py --wheel dist/roboviva-*.whl
-      - name: Wheel availability (02 section 8.2; every dependency has a wheel on every target)
-        # the locked versions block; the newest-release legs only warn (they depend on what PyPI shows today,
-        # not on this pull request); the weekly scheduled job runs them with --newest fail (M28)
-        run: uv run python tools/check_wheel_availability.py --newest warn
-      - name: Checksums
-        run: cd dist && sha256sum -- * > SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist
-          path: dist/
-          if-no-files-found: error
 
   harness-new:
-    needs: [changes, build]
-    if: needs.changes.outputs.src == 'true' || needs.changes.outputs.harness == 'true' || needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -332,31 +224,72 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0  # the ratchet reads the base branch's list
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --locked
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist
-          path: dist
       - name: Corpus builders are deterministic
         run: |
           for b in build_corpus build_markup_corpus build_http_corpus build_rwgps_corpus; do
             python3 "harness/corpus/$b.py"
           done
           git diff --exit-code harness/corpus/
-      - name: Harness venv with the built wheel (the SUT is the installed package)
+      - name: Every corpus case has a golden and a rationale
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          pairs = [
+              ("strings/clean_description.json",) * 2,
+              ("strings/parse_custom_instruction.json",) * 2,
+              ("strings/instruction_str_to_cue.json",) * 2,
+              ("strings/color_from_instruction.json",) * 2,
+              ("markup/escape.json",) * 2,
+              ("markup/emphasis.json",) * 2,
+              ("markup/instruction.json",) * 2,
+              ("markup/row_background.json",) * 2,
+              ("markup/rows.json",) * 2,
+              ("markup/documents.json",) * 2,
+              ("markup/documents.json", "pdf/documents.json"),
+              ("rwgps/approval.json",) * 2,
+              ("rwgps/approval.json", "approval/index.json"),
+              ("model/entry_repr.json",) * 2,
+              ("model/route_repr.json",) * 2,
+              ("model/adjust_start_end.json",) * 2,
+              ("rwgps/fetch_json.json",) * 2,
+              ("rwgps/parse_json.json",) * 2,
+              ("rwgps/fetch_csv.json",) * 2,
+              ("http/endpoints.json",) * 2,
+              ("cli/scripts.json",) * 2,
+          ]
+          bad = []
+          for corpus_rel, golden_rel in pairs:
+              with open(os.path.join("harness/corpus", corpus_rel), encoding="utf-8") as fh:
+                  corpus = json.load(fh)
+              with open(os.path.join("harness/golden", golden_rel), encoding="utf-8") as fh:
+                  names = {x["name"] for x in json.load(fh)}
+              for case in corpus:
+                  if case["name"] not in names:
+                      bad.append(f"{corpus_rel}: {case['name']} has no golden")
+                  if not case.get("why"):
+                      bad.append(f"{corpus_rel}: {case['name']} has no 'why'")
+          if bad:
+              print("\n".join(bad), file=sys.stderr)
+              sys.exit(1)
+          print("every corpus case has a golden and a rationale")
+          PY
+      - name: Harness venv with the project installed (the SUT is the installed package)
         env:
           PY: ${{ matrix.python }}
         run: |
           if [ "$PY" = pin ]; then PY="$(cat .python-version)"; fi
           uv venv --python "$PY" harness/.venv
           uv pip install --python harness/.venv -r harness/requirements-dev.txt
-          wheel="$(ls dist/roboviva-*.whl)"
-          uv pip install --python harness/.venv "${wheel}[server]"
+          uv pip install --python harness/.venv -e ".[server]"
+      - name: LaTeX -> markup translator self-tests
+        working-directory: harness
+        run: .venv/bin/python -m pytest selftest -p no:cacheprovider
       - name: Loader smoke - ping passes and the divergences hook collects cleanly
         working-directory: harness
         run: |
@@ -370,32 +303,52 @@ jobs:
         working-directory: harness
         run: |
           rc=0
-          .venv/bin/python -m pytest -p no:cacheprovider -q --junitxml=../.harness-junit.xml || rc=$?
+          .venv/bin/python -m pytest --sut=new -p no:cacheprovider -q --junitxml=../.harness-junit.xml || rc=$?
           test "$rc" -le 1
       - name: Ratchet - nothing outside the expected-failure list may fail, and the list may only shrink
         # tools/harness_expected_failures.txt is generated (check_harness_ratchet.py --write), never
-        # hand-edited.  The M0 baseline is every test failing with NotImplementedError; each
-        # milestone regenerates the list smaller.  Only strict xfails from divergences.py remain at M10.
-        # The list may grow relative to the base branch only with the 'harness baseline growth' label
-        # (new parity tests were added).  The growth check is never skipped silently: the tool prints
-        # a warning annotation when it cannot run, and on pull requests an unresolvable base fails.
+        # hand-edited.  The growth check compares with the first of these that carries the list:
+        #   1. the previous tip of this branch (push `before`), so no push may grow the list;
+        #   2. the merge-base with origin/next-gen, then with origin/master (a new branch);
+        #   3. the parent commit of the pushed tip.
+        # Growth (new parity tests were added) is allowed by a `Harness-Baseline-Growth: <reason>`
+        # trailer in the tip commit message, or by the workflow_dispatch input.  If no candidate carries
+        # the list at all, the tool prints an error-level annotation and the growth check is waived with
+        # a stated reason; it is never skipped silently.
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          args=(--base-sha "${BASE_SHA:-}")
-          if [ "$EVENT" = pull_request ]; then args+=(--require-base); fi
-          if echo "$LABELS" | jq -e 'index("harness baseline growth")' > /dev/null; then
-            args=(--allow-growth "the 'harness baseline growth' label is set")
+          list=tools/harness_expected_failures.txt
+          candidates=()
+          if [ "$EVENT" = push ] && [[ -n "${BEFORE:-}" && ! "$BEFORE" =~ ^0+$ ]]; then candidates+=("$BEFORE"); fi
+          for ref in origin/next-gen origin/master; do
+            if mb="$(git merge-base HEAD "$ref" 2>/dev/null)"; then candidates+=("$mb"); fi
+          done
+          if parent="$(git rev-parse --verify --quiet 'HEAD^')"; then candidates+=("$parent"); fi
+          base=""
+          for c in "${candidates[@]}"; do
+            if git cat-file -e "$c:$list" 2>/dev/null; then base="$c"; break; fi
+          done
+          reason="$(git log -1 --format=%B | sed -n 's/^Harness-Baseline-Growth: *\(.*[^ ]\)$/\1/p' | head -n 1)"
+          args=()
+          if [ -n "$reason" ]; then
+            args=(--allow-growth "commit trailer Harness-Baseline-Growth: $reason")
+          elif [ -n "$base" ]; then
+            echo "ratchet base: $base"
+            args=(--base-sha "$base" --require-base)
+          else
+            args=(--allow-growth "no ancestor or base branch carries $list yet (bootstrap)")
           fi
           uv run python tools/check_harness_ratchet.py "${args[@]}" .harness-junit.xml
 
   harness-legacy:
-    # Proves the harness against the Python 2 original.  M0: the oracle image is built here;
-    # oracle-image.yml (content-addressed GHCR image) is deferred, and with it the retirement of harness.yml.
-    needs: [changes]
-    if: needs.changes.outputs.harness == 'true' || needs.changes.outputs.legacy == 'true' || needs.changes.outputs.workflows == 'true'
+    # Proves the harness against the Python 2 original, on every commit.  The oracle image (Python 2 +
+    # TeX Live, ~2.5 GB) is cached as a zstd tarball keyed on its build inputs; see the steps.
+    # Cold build (cache miss: 513 MB deb download, apt, image build, save): about 12-20 minutes.
+    # Warm run (cache hit: restore, docker load, verify, 508 tests): about 3-5 minutes.
+    # A branch only reads caches from itself and the default branch, so the first run on a new branch
+    # is cold unless master (or workflow_dispatch on master) has populated the cache.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -403,13 +356,37 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Restore the oracle image
+        id: image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/oracle-image.tar.zst
+          key: oracle-image-${{ hashFiles('harness/oracle/Dockerfile', 'harness/oracle/requirements.txt', 'harness/oracle/fetch_debs.sh') }}
+      - name: Load the cached oracle image
+        if: steps.image.outputs.cache-hit == 'true'
+        run: zstd -dc "$RUNNER_TEMP/oracle-image.tar.zst" | docker load
       - name: Cache the pre-fetched TeX package
+        if: steps.image.outputs.cache-hit != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: harness/oracle/.debcache
-          key: debcache-texlive-fonts-extra-2020.20210202-3
-      - run: harness/oracle/fetch_debs.sh
-      - run: harness/oracle/run.sh build
+          key: debcache-${{ hashFiles('harness/oracle/fetch_debs.sh') }}
+      - name: Fetch the TeX package
+        if: steps.image.outputs.cache-hit != 'true'
+        run: harness/oracle/fetch_debs.sh
+      - name: Build the oracle image
+        if: steps.image.outputs.cache-hit != 'true'
+        run: harness/oracle/run.sh build
+      - name: Save the oracle image
+        if: steps.image.outputs.cache-hit != 'true'
+        run: docker save roboviva-oracle:latest | zstd -T0 -3 -o "$RUNNER_TEMP/oracle-image.tar.zst"
+      - name: Store the oracle image in the cache
+        # Before the tests, so a red test run does not throw the build away.
+        if: steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/oracle-image.tar.zst
+          key: ${{ steps.image.outputs.cache-primary-key }}
       - name: Goldens are reproducible
         run: harness/oracle/run.sh verify
       - name: Harness venv
@@ -421,16 +398,11 @@ jobs:
         run: .venv/bin/python -m pytest --sut=legacy -p no:cacheprovider
 
   supply-chain:
-    # 07 section 7.1: audit the lock when it (or the Dockerfile) changes; a new advisory against an
-    # unchanged lock must not turn an unrelated pull request red, hence the path filter.  The daily
-    # run on master belongs to scheduled.yml (M28).
-    needs: [changes]
-    if: needs.changes.outputs.deps == 'true'
+    # 07 section 7.1: audit the lock.  A new advisory against an unchanged lock can turn a commit red;
+    # the daily run on master belongs to scheduled.yml (M28).  dependency-review needs a pull request
+    # and is not run here.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -444,21 +416,15 @@ jobs:
         run: |
           uv export --frozen --all-extras --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/audit.txt"
           uv run pip-audit --requirement "$RUNNER_TEMP/audit.txt" --require-hashes --disable-pip
-      - name: dependency-review (new vulnerabilities and denied licences in the lock diff)
-        if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
-          deny-licenses: GPL-2.0-only, SSPL-1.0, BUSL-1.1  # not AGPL-3.0 compatible, or not free
 
   ci-pass:
     if: always()
-    needs: [changes, lint, types, workflows-lint, repo-checks, layers, schemas, unit, build, harness-new, harness-legacy, docs, supply-chain]
+    needs: [lint, types, workflows-lint, repo-checks, layers, schemas, unit, harness-new, harness-legacy, docs, supply-chain]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Fail on any failed or cancelled need (skipped is fine)
+      - name: Fail on any failed, cancelled or skipped need (nothing is meant to be skipped)
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'
+        run: echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'

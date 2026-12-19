@@ -159,8 +159,8 @@ cd harness && .venv/bin/python -m pytest      # --sut=new is the default
 
 The parity run is gated by a ratchet (`tools/check_harness_ratchet.py`): tests listed in
 `tools/harness_expected_failures.txt` may fail, nothing else may, and the list may only
-shrink relative to the base branch (label `harness baseline growth` allows growth; CI passes
-`--base-sha`, and a base it cannot resolve is a warning annotation, or a failure on pull requests). After a
+shrink relative to the base branch (a `Harness-Baseline-Growth: <reason>` trailer in the tip commit message allows growth; CI passes
+`--base-sha`, the previous branch tip or the merge-base with `next-gen`, and a base it cannot resolve is a warning annotation). After a
 milestone, regenerate the list from a local run:
 
 ```bash

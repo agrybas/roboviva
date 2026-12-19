@@ -197,6 +197,8 @@ ruff `TID251` banned APIs (messages explain the rule):
 | `synthetic.yml` | `schedule` (hourly) | Optional: runs `deploy/smoke.sh` against production; superseded by an external uptime monitor if one is used (section 8.3). |
 | `perf.yml` | `workflow_dispatch` | Optional informational load run (section 8.4). |
 
+**Amendment (owner request, core track):** `ci.yml` currently runs on `push` to every branch (`branches: ['**']`) and `workflow_dispatch`, with no `pull_request` trigger, no `changes` job and no path filters, so every commit gets the whole suite. Concurrency is keyed on the commit SHA and never cancels. No job builds a package: the `build` job is gone, `harness-new` installs the project editable into the harness venv, and the wheel content, size and licence checks run as `tests/packaging`. `harness-legacy` builds the oracle image and caches it as a tarball with `actions/cache` until `oracle-image.yml` exists. The ratchet's growth check compares with the previous branch tip, else the merge-base with `next-gen` or `master`, else the parent commit; growth needs a `Harness-Baseline-Growth: <reason>` trailer in the tip commit. The golden guard, the changelog check and `dependency-review` need a pull request and are not run. `harness.yml` keeps only the weekly live canary.
+
 Not workflows (repository settings and files): CodeQL default setup; secret scanning with push protection; Dependabot security updates; rulesets; the "only actions pinned to a full commit SHA" policy; `.github/pull_request_template.md`; `.github/dependabot.yml`; `SECURITY.md`; a tag ruleset protecting `v*`.
 
 ### 2.2 Hygiene rules for every workflow
