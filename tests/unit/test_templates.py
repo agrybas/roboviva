@@ -19,6 +19,7 @@ from roboviva_testing.fakes import FakeTemplate, sample_route
 
 from roboviva.errors import ConfigurationError, InvalidRequest
 from roboviva.model.enums import Color
+from roboviva.renderers.pdf import PdfRenderer
 from roboviva.sheet.builder import build_sheet
 from roboviva.templates import registry as registry_module
 from roboviva.templates.base import PAGE_SIZES_PT, Template
@@ -813,8 +814,91 @@ def test_every_accepted_template_is_coherent_and_every_other_fails_at_constructi
     frame = (
         page_width - margins.left - margins.right - (layout.columns - 1) * layout.column_gap
     ) / layout.columns
-    assert sum(c.width or 0 for c in layout.table_columns) <= frame
+    padding = 2 * template.density.column_padding * len(layout.table_columns)
+    assert sum(c.width or 0 for c in layout.table_columns) + padding <= frame
     for route in (sample_route(), sample_route(name=None), sample_route(None, name=None)):
         sheet = build_sheet(route, template)
         assert sheet.template == template
     assert Template.model_validate(template.model_dump(mode="json")) == template
+    # 02 section 11.2: a template that validates renders; it never fails in the middle of a request
+    for route in (sample_route(), sample_route(name=None)):
+        data = PdfRenderer().render(build_sheet(route, template))
+        assert data.startswith(b"%PDF-")
+
+
+@st.composite
+def _near_the_limit(draw: st.DrawFn) -> dict[str, Any]:
+    """Templates built to sit on both sides of the validity boundary: wide margins, wide fixed
+    columns, big padding, large type, several columns and tall paddings."""
+    base = CLASSIC.model_dump()
+    size = draw(st.floats(min_value=4, max_value=40))
+    base["typography"] |= {"body_size": size, "header_size": size, "footer_size": size}
+    base["layout"] |= {
+        "size": draw(st.sampled_from(["letter", "a4"])),
+        "columns": draw(st.integers(1, 4)),
+        "column_gap": draw(st.floats(min_value=0, max_value=60)),
+        "margins": {
+            k: draw(st.floats(min_value=0, max_value=400))
+            for k in ("left", "right", "top", "bottom")
+        },
+        "table_columns": tuple(
+            {
+                "align": "LEFT",
+                "width": draw(st.one_of(st.none(), st.floats(1, 300))),
+                "wrap": draw(st.booleans()),
+            }
+            for _ in range(4)
+        ),
+    }
+    base["density"] |= {
+        "row_padding": draw(st.floats(min_value=0, max_value=40)),
+        "column_padding": draw(st.floats(min_value=0, max_value=60)),
+    }
+    return base
+
+
+@settings(max_examples=300, deadline=None)
+@given(_near_the_limit())
+def test_a_template_that_validates_renders_a_minimal_sheet(parameters: dict[str, Any]) -> None:
+    """02 section 11.2: validation is the only gate; nothing an accepted template says can make
+    a render fail (checked on the boundary, where the padding and the margins matter)."""
+    try:
+        template = Template.model_validate(parameters)
+    except ValidationError:
+        return
+    for route in (sample_route(), sample_route(name=None), sample_route(None, name=None)):
+        assert PdfRenderer().render(build_sheet(route, template)).startswith(b"%PDF-")
+
+
+class TestValidMeansRenderable:
+    """02 section 11.2: the boundary of the validator is the boundary of the renderer."""
+
+    @staticmethod
+    def _classic_with(margin: float | None = None, **density: float) -> dict[str, Any]:
+        data = CLASSIC.model_dump()
+        if margin is not None:
+            data["layout"]["margins"] |= {"left": margin, "right": margin}
+        data["density"] |= density
+        return data
+
+    @pytest.mark.parametrize("margin", [0.0, 14.4, 54.0, 60.0, 66.0])
+    def test_margins_that_leave_room_validate_and_render(self, margin: float) -> None:
+        template = Template.model_validate(self._classic_with(margin))
+        data = PdfRenderer().render(build_sheet(sample_route(), template))
+        assert data.startswith(b"%PDF-")
+
+    @pytest.mark.parametrize("margin", [68.0, 72.0, 90.0, 300.0])
+    def test_margins_that_leave_no_room_fail_at_construction(self, margin: float) -> None:
+        with pytest.raises(ValidationError, match="do not fit in one frame"):
+            Template.model_validate(self._classic_with(margin))
+
+    def test_the_padding_counts_toward_the_width(self) -> None:
+        Template.model_validate(self._classic_with(column_padding=6.0))
+        with pytest.raises(ValidationError, match="do not fit in one frame"):
+            Template.model_validate(self._classic_with(column_padding=60.0))
+
+    def test_the_padding_counts_toward_the_height(self) -> None:
+        template = Template.model_validate(self._classic_with(row_padding=100.0))
+        assert PdfRenderer().render(build_sheet(sample_route(), template)).startswith(b"%PDF-")
+        with pytest.raises(ValidationError, match="no room for a table row"):
+            Template.model_validate(self._classic_with(row_padding=200.0))

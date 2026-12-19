@@ -18,6 +18,8 @@ from roboviva._base import Model
 from roboviva.model.enums import Color
 
 __all__ = [
+    "MIN_AUTO_TEXT_WIDTH",
+    "MIN_CELL_HEIGHT",
     "PAGE_SIZES_PT",
     "ColorScheme",
     "ColumnLayout",
@@ -38,6 +40,8 @@ Align = Literal["LEFT", "CENTER", "RIGHT"]
 PAGE_SIZES_PT: Mapping[PageSizeName, tuple[float, float]] = MappingProxyType(
     {"letter": (612.0, 792.0), "a4": (595.2756, 841.8898)}
 )
+MIN_CELL_HEIGHT = 1.0  # pt a head row and a body row must each be left with after the padding
+MIN_AUTO_TEXT_WIDTH = 1.0  # pt of text an auto column must be left with after the fixed ones
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
 TemplateId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")]
 
@@ -203,7 +207,18 @@ class Template(Model):
         frame = (
             page_width - margins.left - margins.right - (layout.columns - 1) * layout.column_gap
         ) / layout.columns
+        # A column's width is its text width; every cell adds the padding on both sides, and an
+        # auto column needs a little text width of its own. A template that passes here renders.
         fixed = sum(c.width for c in layout.table_columns if c.width is not None)
-        if frame <= 0 or fixed > frame:
-            raise ValueError("the fixed column widths do not fit in one frame of the page")
+        auto = sum(1 for c in layout.table_columns if c.width is None)
+        needed = fixed + 2 * self.density.column_padding * len(layout.table_columns)
+        needed += MIN_AUTO_TEXT_WIDTH * auto
+        # vertically a head row and a body row must each have MIN_CELL_HEIGHT left after the padding
+        room = page_height - margins.top - margins.bottom - 4 * self.density.row_padding - 1
+        if room < 2 * MIN_CELL_HEIGHT:
+            raise ValueError("the margins and the row padding leave no room for a table row")
+        if frame <= 0 or needed > frame:
+            raise ValueError(
+                "the column widths and cell padding do not fit in one frame of the page"
+            )
         return self

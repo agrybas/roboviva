@@ -36,6 +36,7 @@ from reportlab.platypus import (
 from roboviva.renderers.pdf.fonts import ensure_fonts, resolve_family
 from roboviva.renderers.pdf.markup import to_reportlab
 from roboviva.sheet.model import ColumnSpec, CueSheet
+from roboviva.templates.base import MIN_AUTO_TEXT_WIDTH
 
 __all__ = ["prepare", "render"]
 
@@ -76,25 +77,38 @@ def _natural_width(paragraph: Paragraph) -> float:
 def _column_widths(
     columns: tuple[ColumnSpec, ...], cells: list[list[Paragraph]], padding: float, frame: float
 ) -> list[float]:
-    """The width of each table column, padding included, fitted to the frame."""
+    """The width of each table column, padding included, fitted to the frame.
+
+    A column's own width is its text width and every cell adds the padding on both sides. When the
+    wanted widths do not fit, only the auto columns' text shrinks: each keeps at least
+    ``MIN_AUTO_TEXT_WIDTH`` of text and all of its padding, so a template that validated (which
+    guarantees room for exactly that) never gets a cell with no text width.
+    """
+    fixed_cells = sum(c.width + 2 * padding for c in columns if c.width is not None)
+    wanted: dict[int, float] = {}  # auto column -> the text width it would like
+    for index, column in enumerate(columns):
+        if column.width is None:
+            if column.wrap:
+                text = max(float(row[index].minWidth()) for row in cells)
+            else:
+                text = max(_natural_width(row[index]) for row in cells)
+            wanted[index] = text + _SLACK
+    spare = frame - fixed_cells - len(wanted) * (2 * padding + MIN_AUTO_TEXT_WIDTH)
+    extra = sum(max(w - MIN_AUTO_TEXT_WIDTH, 0.0) for w in wanted.values())
+    shrink = 1.0 if extra <= max(spare, 0.0) else max(spare, 0.0) / extra
     widths: list[float] = []
     for index, column in enumerate(columns):
         if column.width is not None:
             widths.append(column.width + 2 * padding)
-        elif column.wrap:
-            widths.append(max(float(row[index].minWidth()) for row in cells) + _SLACK + 2 * padding)
         else:
-            widths.append(max(_natural_width(row[index]) for row in cells) + _SLACK + 2 * padding)
-    total = sum(widths)
-    if total <= frame:
-        return widths
-    auto = [column.width is None for column in columns]
-    fixed = sum(width for width, is_auto in zip(widths, auto, strict=True) if not is_auto)
-    flexible = total - fixed
-    if frame > fixed and flexible > 0:  # shrink the auto columns first
-        scale = (frame - fixed) / flexible
-        return [w * scale if a else w for w, a in zip(widths, auto, strict=True)]
-    return [width * frame / total for width in widths]  # even the fixed ones do not fit
+            want = wanted[index]
+            text = (
+                want
+                if shrink == 1.0
+                else MIN_AUTO_TEXT_WIDTH + (want - MIN_AUTO_TEXT_WIDTH) * shrink
+            )
+            widths.append(text + 2 * padding)
+    return widths
 
 
 def _fit_cell(paragraph: Paragraph, width: float, height: float) -> Paragraph | KeepInFrame:
@@ -132,14 +146,25 @@ def render(sheet: CueSheet) -> bytes:
     texts = [list(table.head.cells)] + [[r.go, r.at, r.on, r.for_] for r in table.rows]
     cells = [[para(t, s) for t, s in zip(row, column_styles, strict=True)] for row in texts]
     widths = _column_widths(table.columns, cells, pad_x, frame_width)
-    head_height = max(
-        float(p.wrap(w - 2 * pad_x, _UNBOUNDED)[1]) for p, w in zip(cells[0], widths, strict=True)
+    # Vertical room: a head row and a body row must both fit a frame, with their padding. The head
+    # may use at most half of what is left, so a body row always has room (a template that
+    # validated has at least MIN_CELL_HEIGHT of it); anything taller is shrunk to fit.
+    room = frame_height - 4 * pad_y - 1
+    head_cap = room / 2
+    head_height = min(
+        max(
+            float(p.wrap(w - 2 * pad_x, _UNBOUNDED)[1])
+            for p, w in zip(cells[0], widths, strict=True)
+        ),
+        head_cap,
     )
-    # a row must fit a frame together with the head that repeats above it
-    limit = frame_height - head_height - 4 * pad_y - 1
+    limit = room - head_height  # a body row must fit a frame together with the head above it
     data: list[list[Any]] = [
-        [_fit_cell(p, w - 2 * pad_x, limit) for p, w in zip(row, widths, strict=True)]
-        for row in cells
+        [
+            _fit_cell(p, w - 2 * pad_x, head_cap if number == 0 else limit)
+            for p, w in zip(row, widths, strict=True)
+        ]
+        for number, row in enumerate(cells)
     ]
 
     commands: list[tuple[Any, ...]] = [
@@ -184,6 +209,8 @@ def render(sheet: CueSheet) -> bytes:
     def _draw_centered(canvas: Canvas, content: Paragraph, x: float, room: float) -> None:
         """Draw ``content`` in the top margin band, vertically centred, shrunk if too tall."""
         band = margins.top
+        if band < 1 or room < 1:
+            return  # no room for a header (a band or a column under a point): draw nothing
         box = KeepInFrame(room, band, [content], mode="shrink")
         _, used = box.wrapOn(canvas, room, band)
         box.drawOn(canvas, x, height - band + (band - used) / 2)

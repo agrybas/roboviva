@@ -113,8 +113,8 @@ assert (result.template.id, result.template.version) == ("wide", "1")
   `InvalidRequest`.
 - Labels are plain text, not markup. `route_number` may use `{id}`, and `footer` must use `{page}`
   and `{pages}`.
-- Not every combination that validates renders well: a page too narrow for its columns fails with
-  `RenderFailed`, not with a broken file.
+- A template that validates renders: the validator checks that the fixed column widths, the cell
+  padding and the page margins leave room for the table, and it fails at construction otherwise.
 
 `template` is a library-level field of `Request`. Transports (HTTP, Lambda, the command line) accept
 only `source` and `format`, so templates are chosen by the embedding program.

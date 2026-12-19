@@ -1163,9 +1163,13 @@ class Template(Model):
     @model_validator(mode="after")
     def _coherent(self) -> Self: ...
         # printer_friendly requires colors.printer; footer contains both placeholders; the fixed column widths plus
-        # frame gaps fit in the frame width (page width - margins - (columns-1)*column_gap) / columns; sizes > 0.
+        # the cell padding (2 x column_padding per column) plus 1 pt (MIN_AUTO_TEXT_WIDTH) per auto column fit in the frame
+        # width (page width - margins - (columns-1)*column_gap) / columns; the page height minus margins, 4 x row_padding and 1 pt
+        # leaves at least 2 pt (a head row and a body row, MIN_CELL_HEIGHT each); sizes > 0.
+        # The rule is the PDF renderer's guarantee: a template that validates renders (property-tested). The renderer shrinks
+        # auto columns' text first (never their padding) and a head or row taller than its frame to fit.
 ```
-A `Template` is plain frozen data validated on construction: a malformed template fails at import/registration, never in the middle of a request. There is no subclassing and no behaviour to override; behaviour that differs by medium belongs to the renderer.
+A `Template` is plain frozen data validated on construction: a malformed template, including one whose columns and padding cannot fit its page, fails at import/registration, never in the middle of a request. There is no subclassing and no behaviour to override; behaviour that differs by medium belongs to the renderer.
 
 ### 11.3 The registry (`templates/registry.py`), same pattern as providers and renderers
 
