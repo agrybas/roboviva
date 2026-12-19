@@ -1,0 +1,122 @@
+{
+  "approval/ac1-westwood": {
+    "content_sha256": "37893390c67be11c01f40558d4830cfbd516ce20a1ac3fa0a25f69d21c9454e0",
+    "pages": 1
+  },
+  "approval/ac12-gunks-and-roses": {
+    "content_sha256": "34db450ea95d458dc09f2b8334d98bc0167428aea84932abf34db26639feca18",
+    "pages": 2
+  },
+  "approval/ac2-ridgewood": {
+    "content_sha256": "e54ecdaf0277d9816010285249cc892d194d693ee7f9481fa9589cff142064ad",
+    "pages": 1
+  },
+  "approval/calculus-block": {
+    "content_sha256": "4bed8b84b95c77985a1e49db7926f270b6393fe58a8ecfde604ad42a985309c9",
+    "pages": 1
+  },
+  "approval/effin-200": {
+    "content_sha256": "4bc11ffa189472d1771ced7a53b11faf994a1cfc624fcd474252c70af9211e1f",
+    "pages": 2
+  },
+  "approval/greek-name": {
+    "content_sha256": "376bc55de8c7d1d6dd409cc0ba1f12c29c5272b963fc85d2c69bfe1873f5a53b",
+    "pages": 1
+  },
+  "approval/japanese-name-and-body": {
+    "content_sha256": "531b8cc7c29d1f3db1d07b6a0b20e581a50cbb806e29d2884be3321bad62d3f5",
+    "pages": 2
+  },
+  "approval/no-course-points": {
+    "content_sha256": "885ff67ed6b36e44b84ab46a4077fbeb9bd2cdfd8246481dfc2c7d3876e746d5",
+    "pages": 1
+  },
+  "approval/six-gaps": {
+    "content_sha256": "11cc754ae80ebd94a60399261c0f709ff5a21973f9323fb3f5322414b10f6a24",
+    "pages": 3
+  },
+  "approval/unit-test-route": {
+    "content_sha256": "21c051dfc7a7e59299b0b1d1a76a37ea5c7a269879bf9c0f07d53acdf6ca30ba",
+    "pages": 1
+  },
+  "approval/wild-things": {
+    "content_sha256": "2a911473b70792292f159c21b3dbb6a719f24545ace3613d48f080772f17b5be",
+    "pages": 2
+  },
+  "markup/all_instruction_glyphs": {
+    "content_sha256": "bb3406728a55745b3ba50800f61a2511718e13f9bccd66b51a24164836970003",
+    "pages": 1
+  },
+  "markup/all_row_colours": {
+    "content_sha256": "2c041d606b8c87b9cecb98b14848a867ebe7ee3f382b52e536de443d76989950",
+    "pages": 1
+  },
+  "markup/caret_in_description": {
+    "content_sha256": "36f9aff3b9cfd4e8875e59b78eadbcd126c8b650f3a825d8101fc73248ca25e0",
+    "pages": 1
+  },
+  "markup/elevation_truncated": {
+    "content_sha256": "9f66c4ab774e9700edb7fb49e6da92369198e2202b16cbe88e7fe23cd0b34efd",
+    "pages": 1
+  },
+  "markup/empty_route": {
+    "content_sha256": "59ce43ba5dd3d5c4cd2dc24277d5637d9325392f0d3ef5b12d590bbf37844679",
+    "pages": 1
+  },
+  "markup/minimal": {
+    "content_sha256": "5e196c2b648a636bf4b809870bd2ea6eb0c0d84dec427c49faf52fcdd0282742",
+    "pages": 1
+  },
+  "markup/multipage": {
+    "content_sha256": "84e90ce63c6f7d19fb7dfc058540689cb1317f171d7a7ae5a6ec7fcbc4baed45",
+    "pages": 2
+  },
+  "markup/name_with_emphasis": {
+    "content_sha256": "b4e51fbca442c40f13cc7b28b487dd30b8a26bd097c42ddab9ac2bb91388e1af",
+    "pages": 1
+  },
+  "markup/name_with_latex_specials": {
+    "content_sha256": "eff93ad1630a1a5d9004851410808e2f98dbc7771a62450e5c95fb0c167c7b98",
+    "pages": 1
+  },
+  "markup/named_route": {
+    "content_sha256": "1951743a891bc5bf02bb10ca2d2b9b58ae4a0f3cf63c987a417a751b26e21edd",
+    "pages": 1
+  },
+  "markup/no_elevation": {
+    "content_sha256": "920dbf04dddc0c5c0ce6f149b801d7102f7589e38a6adba2c27d18d27000df12",
+    "pages": 1
+  },
+  "markup/notes_heavy": {
+    "content_sha256": "fea1582440adc766b2aa3480b8f36fb160b6534fd3240e0a1720ba5ca0834d2c",
+    "pages": 1
+  },
+  "markup/tilde_in_description": {
+    "content_sha256": "21606f8ac030d76ba85a04ee427e1c4365d0041fc3961c3a354e205fc043aafa",
+    "pages": 1
+  },
+  "markup/unescaped_specials_survey": {
+    "content_sha256": "84f6246f1229af096edb6d832165ef8ba2833d32191b808c0545185265194107",
+    "pages": 1
+  },
+  "markup/unicode_cjk": {
+    "content_sha256": "fde90ea7e2a69747a76c4a287e5f6c39f3e8ad466ab160394d8f0e49cea7a8d8",
+    "pages": 1
+  },
+  "markup/unicode_greek_name": {
+    "content_sha256": "314d4da3eb26916b8b03bbfeed420f74cfa9a3aebc029082ca620dfe511495d4",
+    "pages": 1
+  },
+  "markup/unicode_latin": {
+    "content_sha256": "6a4b0c354801f36d10cdd3d39cea03ddf7f2d959605d79986991c8636288e58e",
+    "pages": 1
+  },
+  "markup/zero_elevation": {
+    "content_sha256": "d41c958f83c4754d789e27321a9a811c4b15e3b65a91935b508e2cef75869e18",
+    "pages": 1
+  },
+  "stress/long-rows": {
+    "content_sha256": "8c2774214fe2ab173cdb199fe05063c41581839b1c7d58bd4375143c12930678",
+    "pages": 5
+  }
+}

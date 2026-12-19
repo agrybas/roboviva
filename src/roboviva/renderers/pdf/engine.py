@@ -79,36 +79,56 @@ def _column_widths(
 ) -> list[float]:
     """The width of each table column, padding included, fitted to the frame.
 
-    A column's own width is its text width and every cell adds the padding on both sides. When the
-    wanted widths do not fit, only the auto columns' text shrinks: each keeps at least
-    ``MIN_AUTO_TEXT_WIDTH`` of text and all of its padding, so a template that validated (which
-    guarantees room for exactly that) never gets a cell with no text width.
+    A column's own width is its text width and every cell adds the padding on both sides. The
+    wanted widths are used when they fit. Otherwise the auto cells (padding included) shrink in
+    proportion until the row fits; this is the rule every ``classic`` sheet has always been laid
+    out with, and it is kept byte for byte. Only when that would leave an auto cell with less than
+    ``MIN_AUTO_TEXT_WIDTH`` of text (a template pushed to the edge of what the validator allows)
+    do the auto columns shrink their text instead and keep their padding, so a template that
+    validated never gets a cell with no text width.
     """
-    fixed_cells = sum(c.width + 2 * padding for c in columns if c.width is not None)
-    wanted: dict[int, float] = {}  # auto column -> the text width it would like
-    for index, column in enumerate(columns):
-        if column.width is None:
-            if column.wrap:
-                text = max(float(row[index].minWidth()) for row in cells)
-            else:
-                text = max(_natural_width(row[index]) for row in cells)
-            wanted[index] = text + _SLACK
-    spare = frame - fixed_cells - len(wanted) * (2 * padding + MIN_AUTO_TEXT_WIDTH)
-    extra = sum(max(w - MIN_AUTO_TEXT_WIDTH, 0.0) for w in wanted.values())
-    shrink = 1.0 if extra <= max(spare, 0.0) else max(spare, 0.0) / extra
     widths: list[float] = []
     for index, column in enumerate(columns):
         if column.width is not None:
             widths.append(column.width + 2 * padding)
+        elif column.wrap:
+            widths.append(max(float(row[index].minWidth()) for row in cells) + _SLACK + 2 * padding)
         else:
-            want = wanted[index]
-            text = (
-                want
-                if shrink == 1.0
-                else MIN_AUTO_TEXT_WIDTH + (want - MIN_AUTO_TEXT_WIDTH) * shrink
-            )
-            widths.append(text + 2 * padding)
-    return widths
+            widths.append(max(_natural_width(row[index]) for row in cells) + _SLACK + 2 * padding)
+    total = sum(widths)
+    if total <= frame:
+        return widths
+    auto = [column.width is None for column in columns]
+    fixed = sum(width for width, is_auto in zip(widths, auto, strict=True) if not is_auto)
+    flexible = total - fixed
+    if frame > fixed and flexible > 0:  # shrink the auto cells first, in proportion
+        scale = (frame - fixed) / flexible
+        scaled = [w * scale if a else w for w, a in zip(widths, auto, strict=True)]
+        if all(
+            w - 2 * padding >= MIN_AUTO_TEXT_WIDTH for w, a in zip(scaled, auto, strict=True) if a
+        ):
+            return scaled
+    return _shrink_auto_text(widths, auto, padding, frame - fixed)
+
+
+def _shrink_auto_text(
+    widths: list[float], auto: list[bool], padding: float, room: float
+) -> list[float]:
+    """Auto columns for an edge-of-validity template: each keeps its padding and a minimal text.
+
+    ``room`` is what the fixed cells leave. Every auto column gets ``MIN_AUTO_TEXT_WIDTH`` of
+    text first, and the rest is shared in proportion to what the columns would like beyond that.
+    """
+    wanted = [w - 2 * padding if a else 0.0 for w, a in zip(widths, auto, strict=True)]
+    spare = max(room - sum(auto) * (2 * padding + MIN_AUTO_TEXT_WIDTH), 0.0)
+    extra = sum(max(w - MIN_AUTO_TEXT_WIDTH, 0.0) for w in wanted)
+    shrink = 1.0 if extra <= spare else spare / extra
+    return [
+        MIN_AUTO_TEXT_WIDTH + max(want - MIN_AUTO_TEXT_WIDTH, 0.0) * shrink + 2 * padding
+        if is_auto
+        else width
+        for width, want, is_auto in zip(widths, wanted, auto, strict=True)
+    ]
 
 
 def _fit_cell(paragraph: Paragraph, width: float, height: float) -> Paragraph | KeepInFrame:
